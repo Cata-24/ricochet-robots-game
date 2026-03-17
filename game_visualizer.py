@@ -5,8 +5,10 @@ from game_state import GameState
 
 CELL_SIZE = 40
 BOARD_SIZE = 16
+
+UI_HEIGHT = 60
 WIDTH = CELL_SIZE * BOARD_SIZE
-HEIGHT = CELL_SIZE * BOARD_SIZE
+HEIGHT = (CELL_SIZE * BOARD_SIZE) + UI_HEIGHT
 FPS = 60
 
 WHITE = (255, 255, 255)
@@ -33,13 +35,14 @@ class GameVisualizer:
         self.game = game_logic
         self.current_state = self.game.start_state
         self.selected_robot = None
+        self.move_count = 0
 
     def draw_board_elements(self):
         for target in self.game.targets:
             t_y, t_x = target['pos']
             t_color = COLOR_MAP[target['color']]
             
-            rect = pygame.Rect(t_x * CELL_SIZE, t_y * CELL_SIZE, CELL_SIZE, CELL_SIZE)
+            rect = pygame.Rect(t_x * CELL_SIZE, (t_y * CELL_SIZE) + UI_HEIGHT, CELL_SIZE, CELL_SIZE)
             if target['color'] == 'any':
                 pygame.draw.rect(self.screen, t_color, rect, 6) 
             else:
@@ -48,15 +51,15 @@ class GameVisualizer:
         for (y1, x1), (y2, x2) in self.game.walls:
             if x1 == x2:
                 wall_y = max(y1, y2) * CELL_SIZE
-                pygame.draw.line(self.screen, BLACK, (x1*CELL_SIZE, wall_y), ((x1+1)*CELL_SIZE, wall_y), 4)
+                pygame.draw.line(self.screen, BLACK, (x1*CELL_SIZE, wall_y + UI_HEIGHT), ((x1+1)*CELL_SIZE, wall_y + UI_HEIGHT), 4)
             else:
                 wall_x = max(x1, x2) * CELL_SIZE
-                pygame.draw.line(self.screen, BLACK, (wall_x, y1*CELL_SIZE), (wall_x, (y1+1)*CELL_SIZE), 4)
+                pygame.draw.line(self.screen, BLACK, (wall_x, UI_HEIGHT + (y1*CELL_SIZE)), (wall_x, UI_HEIGHT + ((y1+1)*CELL_SIZE)), 4)
 
     def draw_robots(self):
         for i, (r_y, r_x) in enumerate(self.current_state.robot_positions):
             pixel_x = (r_x * CELL_SIZE) + (CELL_SIZE // 2)
-            pixel_y = (r_y * CELL_SIZE) + (CELL_SIZE // 2)
+            pixel_y = (r_y * CELL_SIZE) + (CELL_SIZE // 2) + UI_HEIGHT
             
             color_name = self.game.colors[i]
             color_rgb = COLOR_MAP[color_name] 
@@ -78,43 +81,64 @@ class GameVisualizer:
         for direction in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
             dest = self.game.get_destination(self.current_state, self.selected_robot, direction)
             if dest != self.current_state.robot_positions[self.selected_robot]:
-                self.screen.blit(highlight_surface, (dest[1] * CELL_SIZE, dest[0] * CELL_SIZE))
+                self.screen.blit(highlight_surface, (dest[1] * CELL_SIZE, (dest[0] * CELL_SIZE) + UI_HEIGHT))
             
     def handle_input(self, event):
         if event.type == pygame.MOUSEBUTTONDOWN:
             mouse_x, mouse_y = pygame.mouse.get_pos()
-            clicked_col, clicked_row = mouse_x // CELL_SIZE, mouse_y // CELL_SIZE
-            
-            self.selected_robot = None
-            for i, (r_y, r_x) in enumerate(self.current_state.robot_positions):
-                if r_x == clicked_col and r_y == clicked_row:
-                    self.selected_robot = i
-                    break
+            if mouse_y > UI_HEIGHT:
+                clicked_col = mouse_x // CELL_SIZE
+                clicked_row = (mouse_y - UI_HEIGHT) // CELL_SIZE
+                
+                self.selected_robot = None
+                for i, (r_y, r_x) in enumerate(self.current_state.robot_positions):
+                    if r_x == clicked_col and r_y == clicked_row:
+                        self.selected_robot = i
+                        break
 
-        elif event.type == pygame.KEYDOWN and self.selected_robot is not None:
-            direction = None
-            if event.key == pygame.K_UP: 
-                direction = (-1, 0)
-            elif event.key == pygame.K_DOWN: 
-                direction = (1, 0)
-            elif event.key == pygame.K_LEFT: 
-                direction = (0, -1)
-            elif event.key == pygame.K_RIGHT: 
-                direction = (0, 1)
+        elif event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_ESCAPE:
+                pygame.quit()
+                sys.exit()
+                
+            if event.key == pygame.K_r:
+                self.reset_game()
+                
+            if self.selected_robot is not None:
+                direction = None
+                if event.key == pygame.K_UP: 
+                    direction = (-1, 0)
+                elif event.key == pygame.K_DOWN: 
+                    direction = (1, 0)
+                elif event.key == pygame.K_LEFT: 
+                    direction = (0, -1)
+                elif event.key == pygame.K_RIGHT: 
+                    direction = (0, 1)
 
-            if direction:
-                new_pos = self.game.get_destination(self.current_state, self.selected_robot, direction)
-                if new_pos != self.current_state.robot_positions[self.selected_robot]:
-                    new_positions = list(self.current_state.robot_positions)
-                    new_positions[self.selected_robot] = new_pos
-                    self.current_state = GameState(tuple(new_positions))
+                if direction:
+                    new_pos = self.game.get_destination(self.current_state, self.selected_robot, direction)
+                    if new_pos != self.current_state.robot_positions[self.selected_robot]:
+                        self.move_count += 1
+                        new_positions = list(self.current_state.robot_positions)
+                        new_positions[self.selected_robot] = new_pos
+                        self.current_state = GameState(tuple(new_positions))
 
     def draw_grid(self):
         self.screen.fill(WHITE)
         for x in range(0, WIDTH, CELL_SIZE):
-            for y in range(0, HEIGHT, CELL_SIZE):
-                rect = pygame.Rect(x, y, CELL_SIZE, CELL_SIZE)
+            for y in range(0, HEIGHT - UI_HEIGHT, CELL_SIZE):
+                rect = pygame.Rect(x, y + UI_HEIGHT, CELL_SIZE, CELL_SIZE)
                 pygame.draw.rect(self.screen, GRAY, rect, 1)
+                
+    def draw_ui(self):
+        pygame.draw.rect(self.screen, GRAY, (0, 0, WIDTH, UI_HEIGHT))
+        pygame.draw.line(self.screen, BLACK, (0, UI_HEIGHT), (WIDTH, UI_HEIGHT), 2)
+        
+        ui_font = pygame.font.SysFont('Arial', 24, bold=True)
+        move_text = ui_font.render(f"Moves: {self.move_count}", True, BLACK)
+        
+        text_rect = move_text.get_rect(midleft=(20, UI_HEIGHT // 2))
+        self.screen.blit(move_text, text_rect)
 
     def draw_win_screen(self):
         if self.game.is_goal(self.current_state):
@@ -127,7 +151,12 @@ class GameVisualizer:
             bg_rect = text_rect.inflate(40, 40)
             pygame.draw.rect(self.screen, BLACK, bg_rect)
             self.screen.blit(text, text_rect)
-
+            
+    def reset_game(self):
+        self.current_state = self.game.start_state
+        self.move_count = 0
+        self.selected_robot = None
+                
     def run(self):
         running = True
         while running:
@@ -140,6 +169,7 @@ class GameVisualizer:
             self.draw_board_elements()
             self.draw_highlights()
             self.draw_robots()
+            self.draw_ui()
             self.draw_win_screen()
             
             pygame.display.flip()

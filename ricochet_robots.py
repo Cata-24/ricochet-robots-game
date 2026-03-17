@@ -14,7 +14,6 @@ class RicochetRobots:
         self.start_state = self.setup_random_board()
     
     def setup_random_board(self):
-        colors = ['red', 'blue', 'green', 'orange']
         all_coords = [(y, x) for y in range(self.size) for x in range(self.size)]
         robot_positions = random.sample(all_coords, 4)
         
@@ -22,7 +21,7 @@ class RicochetRobots:
         
         num_targets = random.randint(1, 4)
         
-        available_target_types = colors + ['any']
+        available_target_types = self.colors + ['any']
         selected_target_colors = random.sample(available_target_types, num_targets)
         
         valid_target_coords = [pos for pos in all_coords if pos not in robot_positions]
