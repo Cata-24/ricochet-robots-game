@@ -1,4 +1,5 @@
 import random
+from game_state import GameState
 
 N_WALLS = 25
 
@@ -6,17 +7,18 @@ class RicochetRobots:
     
     def __init__(self, board_size=16):
         self.size = board_size
-        self.robots = {}
+        self.colors = ['red', 'blue', 'green', 'orange']
         self.targets = []
         self.walls = set()
         
-        self.setup_random_board()
+        self.start_state = self.setup_random_board()
     
     def setup_random_board(self):
         colors = ['red', 'blue', 'green', 'orange']
         all_coords = [(y, x) for y in range(self.size) for x in range(self.size)]
         robot_positions = random.sample(all_coords, 4)
-        self.robots = {color: pos for color, pos in zip(colors, robot_positions)}
+        
+        start_state = GameState(tuple(robot_positions))
         
         num_targets = random.randint(1, 4)
         
@@ -48,50 +50,45 @@ class RicochetRobots:
             if wall_type in ['horizontal', 'L']:
                 self.walls.add(((y, x), (y, x + dx)))
                 self.walls.add(((y, x + dx), (y, x)))
-
-    def check_win(self):
-        for target in self.targets:
-            t_color = target['color']
-            t_pos = target['pos']
-            
-            if t_color == 'any':
-                if t_pos not in self.robots.values():
-                    return False
-            else:
-                if self.robots[t_color] != t_pos:
-                    return False
+                
+        return start_state
         
-        return True
-        
-    def get_destination(self, y, x, direction):
+    def get_destination(self, state, robot_index, direction):
+        y, x = state.robot_positions[robot_index]
         dy, dx = direction
-        curr_y, curr_x = y, x
         
         while True:
-            next_y, next_x = curr_y + dy, curr_x + dx
+            next_y = y + dy
+            next_x = x + dx
             
             if not (0 <= next_y < self.size and 0 <= next_x < self.size):
                 break
-            if ((curr_y, curr_x), (next_y, next_x)) in self.walls:
+            if ((y, x), (next_y, next_x)) in self.walls:
                 break
-            if (next_y, next_x) in self.robots.values():
+            if (next_y, next_x) in state.robot_positions:
                 break
-                
-            curr_y, curr_x = next_y, next_x
             
-        return (curr_y, curr_x)
-
-    def move_robot(self, color, direction):
-        y, x = self.robots[color]
-        self.robots[color] = self.get_destination(y, x, direction)
-
-    def get_all_destinations(self, color):
-        y, x = self.robots[color]
-        destinations = []
-        for direction in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
-            dest = self.get_destination(y, x, direction)
-            if dest != (y, x):
-                destinations.append(dest)
-        return destinations
-
+            y = next_y
+            x = next_x
+        return (y, x)
     
+    def get_successors(self, state):
+        successors = []
+        for i in range(len(state.robot_positions)):
+            for direction in [(-1,0), (1,0), (0,-1), (0,1)]:
+                new_pos = self.get_destination(state, i, direction)
+                if new_pos != state.robot_positions[i]:
+                    pos_list = list(state.robot_positions)
+                    pos_list[i] = new_pos
+                    successors.append(GameState(tuple(pos_list)))
+        return successors
+
+    def is_goal(self, state):
+        for target in self.targets:
+            t_pos = target['pos']
+            if target['color'] == 'any':
+                if t_pos not in state.robot_positions: return False
+            else:
+                idx = self.colors.index(target['color'])
+                if state.robot_positions[idx] != t_pos: return False
+        return True
