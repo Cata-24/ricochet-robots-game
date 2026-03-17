@@ -27,12 +27,16 @@ COLOR_MAP = {
 
 class GameVisualizer:
     def __init__(self, game_logic):
+        self.game = game_logic
+        
+        self.width = self.game.size * CELL_SIZE
+        self.height = (self.game.size * CELL_SIZE) + UI_HEIGHT
+        
         pygame.init()
-        self.screen = pygame.display.set_mode((WIDTH, HEIGHT))
-        pygame.display.set_caption("Ricochet Robots")
+        self.screen = pygame.display.set_mode((self.width, self.height))
+        pygame.display.set_caption(f"Ricochet Robots - {self.game.size}x{self.game.size}")
         self.clock = pygame.time.Clock()
         
-        self.game = game_logic
         self.current_state = self.game.start_state
         self.selected_robot = None
         self.move_count = 0
@@ -125,14 +129,14 @@ class GameVisualizer:
 
     def draw_grid(self):
         self.screen.fill(WHITE)
-        for x in range(0, WIDTH, CELL_SIZE):
-            for y in range(0, HEIGHT - UI_HEIGHT, CELL_SIZE):
-                rect = pygame.Rect(x, y + UI_HEIGHT, CELL_SIZE, CELL_SIZE)
+        for row in range(self.game.size):
+            for col in range(self.game.size):
+                rect = pygame.Rect(col * CELL_SIZE, (row * CELL_SIZE) + UI_HEIGHT, CELL_SIZE, CELL_SIZE)
                 pygame.draw.rect(self.screen, GRAY, rect, 1)
                 
     def draw_ui(self):
-        pygame.draw.rect(self.screen, GRAY, (0, 0, WIDTH, UI_HEIGHT))
-        pygame.draw.line(self.screen, BLACK, (0, UI_HEIGHT), (WIDTH, UI_HEIGHT), 2)
+        pygame.draw.rect(self.screen, GRAY, (0, 0, self.width, UI_HEIGHT))
+        pygame.draw.line(self.screen, BLACK, (0, UI_HEIGHT), (self.width, UI_HEIGHT), 2)
         
         ui_font = pygame.font.SysFont('Arial', 24, bold=True)
         move_text = ui_font.render(f"Moves: {self.move_count}", True, BLACK)
@@ -179,7 +183,8 @@ class GameVisualizer:
         sys.exit()
 
 if __name__ == "__main__":
-    logic = RicochetRobots()
+    size = 16
+    logic = RicochetRobots(board_size=size)
     
     app = GameVisualizer(logic)
     
