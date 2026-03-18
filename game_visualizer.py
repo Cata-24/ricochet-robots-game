@@ -40,6 +40,12 @@ class GameVisualizer:
         self.current_state = self.game.start_state
         self.selected_robot = None
         self.move_count = 0
+        
+        self.winning = False
+        self.win_time = 0
+        self.win_delay = 2000
+        
+        self.reset_btn_rect = pygame.Rect(self.width - 110, 10, 100, 40)
 
     def draw_board_elements(self):
         for target in self.game.targets:
@@ -88,11 +94,24 @@ class GameVisualizer:
                 self.screen.blit(highlight_surface, (dest[1] * CELL_SIZE, (dest[0] * CELL_SIZE) + UI_HEIGHT))
             
     def handle_input(self, event):
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_ESCAPE:
+                pygame.quit()
+                sys.exit()
+                
+        if self.winning:
+            return
+        
         if event.type == pygame.MOUSEBUTTONDOWN:
-            mouse_x, mouse_y = pygame.mouse.get_pos()
-            if mouse_y > UI_HEIGHT:
-                clicked_col = mouse_x // CELL_SIZE
-                clicked_row = (mouse_y - UI_HEIGHT) // CELL_SIZE
+            mouse_pos = pygame.mouse.get_pos()
+            
+            if self.reset_btn_rect.collidepoint(mouse_pos):
+                self.reset_game()
+                return
+            
+            if mouse_pos[1] > UI_HEIGHT:
+                clicked_col = mouse_pos[0] // CELL_SIZE
+                clicked_row = (mouse_pos[1] - UI_HEIGHT) // CELL_SIZE
                 
                 self.selected_robot = None
                 for i, (r_y, r_x) in enumerate(self.current_state.robot_positions):
@@ -101,10 +120,6 @@ class GameVisualizer:
                         break
 
         elif event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_ESCAPE:
-                pygame.quit()
-                sys.exit()
-                
             if event.key == pygame.K_r:
                 self.reset_game()
                 
@@ -135,20 +150,29 @@ class GameVisualizer:
                 pygame.draw.rect(self.screen, GRAY, rect, 1)
                 
     def draw_ui(self):
-        pygame.draw.rect(self.screen, GRAY, (0, 0, self.width, UI_HEIGHT))
-        pygame.draw.line(self.screen, BLACK, (0, UI_HEIGHT), (self.width, UI_HEIGHT), 2)
+        pygame.draw.rect(self.screen, (220, 220, 220), (0, 0, self.width, UI_HEIGHT))
         
         ui_font = pygame.font.SysFont('Arial', 24, bold=True)
         move_text = ui_font.render(f"Moves: {self.move_count}", True, BLACK)
+        self.screen.blit(move_text, (20, (UI_HEIGHT // 2) - 12))
         
-        text_rect = move_text.get_rect(midleft=(20, UI_HEIGHT // 2))
-        self.screen.blit(move_text, text_rect)
+        button_color = (180, 180, 180)
+        if self.reset_btn_rect.collidepoint(pygame.mouse.get_pos()):
+            button_color = (150, 150, 150)
+            
+        pygame.draw.rect(self.screen, button_color, self.reset_btn_rect)
+        pygame.draw.rect(self.screen, BLACK, self.reset_btn_rect, 2)
+        
+        btn_font = pygame.font.SysFont('Arial', 18, bold=True)
+        btn_text = btn_font.render("RESET (R)", True, BLACK)
+        btn_text_rect = btn_text.get_rect(center=self.reset_btn_rect.center)
+        self.screen.blit(btn_text, btn_text_rect)
 
     def draw_win_screen(self):
         if self.game.is_goal(self.current_state):
             pygame.font.init()
             font = pygame.font.SysFont(None, 80)
-            text = font.render("YOU WIN!", True, (0, 255, 0))
+            text = font.render("YOU WIN!", True, YELLOW)
             
             text_rect = text.get_rect(center=(WIDTH // 2, HEIGHT // 2))
             
@@ -160,10 +184,23 @@ class GameVisualizer:
         self.current_state = self.game.start_state
         self.move_count = 0
         self.selected_robot = None
+        self.winning = False
                 
     def run(self):
         running = True
         while running:
+            if self.game.is_goal(self.current_state):
+                if not self.winning:
+                    self.winning = True
+                    self.win_time = pygame.time.get_ticks()
+                
+                if pygame.time.get_ticks() - self.win_time > self.win_delay:
+                    self.game = RicochetRobots(board_size=self.game.size)
+                    self.reset_game()
+            else:
+                self.winning = False
+            
+            
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     running = False
@@ -174,7 +211,9 @@ class GameVisualizer:
             self.draw_highlights()
             self.draw_robots()
             self.draw_ui()
-            self.draw_win_screen()
+            
+            if self.winning:
+                self.draw_win_screen()
             
             pygame.display.flip()
             self.clock.tick(FPS)

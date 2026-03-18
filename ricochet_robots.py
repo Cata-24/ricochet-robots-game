@@ -19,7 +19,7 @@ class RicochetRobots:
         
         start_state = GameState(tuple(robot_positions))
         
-        num_targets = random.randint(1, 4)
+        num_targets = 1#random.randint(1, 4)
         
         available_target_types = self.colors + ['any']
         selected_target_colors = random.sample(available_target_types, num_targets)
