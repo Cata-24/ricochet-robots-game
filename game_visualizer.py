@@ -2,6 +2,9 @@ import pygame
 import sys
 from ricochet_robots import RicochetRobots
 from game_state import GameState
+import tkinter as tk
+from tkinter import filedialog
+import json
 
 CELL_SIZE = 40
 BOARD_SIZE = 16
@@ -45,8 +48,35 @@ class GameVisualizer:
         self.win_time = 0
         self.win_delay = 2000
         
+        self.level_queue = []
+        
         self.reset_btn_rect = pygame.Rect(self.width - 110, 10, 100, 40)
-
+        self.load_btn_rect = pygame.Rect(self.width - 220, 10, 100, 40)
+    
+    def trigger_file_dialog(self):
+        root = tk.Tk()
+        root.withdraw()
+        
+        filepaths = filedialog.askopenfilenames(
+            title="Select Level Files",
+            filetypes=[("JSON Files", "*.json")]
+        )
+        
+        if filepaths:
+            self.level_queue = list(filepaths)
+            self.advance_game()
+            
+    def advance_game(self):
+        if self.level_queue:
+            filepath = self.level_queue.pop(0)
+            with open(filepath, 'r') as f:
+                config = json.load(f)
+            self.game = RicochetRobots(config=config)
+        else:
+            self.game = RicochetRobots(board_size=self.game.size)
+            
+        self.reset_game()
+            
     def draw_board_elements(self):
         for target in self.game.targets:
             t_y, t_x = target['pos']
@@ -109,6 +139,10 @@ class GameVisualizer:
                 self.reset_game()
                 return
             
+            if self.load_btn_rect.collidepoint(mouse_pos):
+                self.trigger_file_dialog()
+                return
+            
             if mouse_pos[1] > UI_HEIGHT:
                 clicked_col = mouse_pos[0] // CELL_SIZE
                 clicked_row = (mouse_pos[1] - UI_HEIGHT) // CELL_SIZE
@@ -156,17 +190,14 @@ class GameVisualizer:
         move_text = ui_font.render(f"Moves: {self.move_count}", True, BLACK)
         self.screen.blit(move_text, (20, (UI_HEIGHT // 2) - 12))
         
-        button_color = (180, 180, 180)
-        if self.reset_btn_rect.collidepoint(pygame.mouse.get_pos()):
-            button_color = (150, 150, 150)
+        for btn_rect, text in [(self.reset_btn_rect, "RESET"), (self.load_btn_rect, "LOAD")]:
+            color = (150, 150, 150) if btn_rect.collidepoint(pygame.mouse.get_pos()) else (180, 180, 180)
+            pygame.draw.rect(self.screen, color, btn_rect)
+            pygame.draw.rect(self.screen, BLACK, btn_rect, 2)
             
-        pygame.draw.rect(self.screen, button_color, self.reset_btn_rect)
-        pygame.draw.rect(self.screen, BLACK, self.reset_btn_rect, 2)
-        
-        btn_font = pygame.font.SysFont('Arial', 18, bold=True)
-        btn_text = btn_font.render("RESET (R)", True, BLACK)
-        btn_text_rect = btn_text.get_rect(center=self.reset_btn_rect.center)
-        self.screen.blit(btn_text, btn_text_rect)
+            btn_font = pygame.font.SysFont('Arial', 18, bold=True)
+            text_surf = btn_font.render(text, True, BLACK)
+            self.screen.blit(text_surf, text_surf.get_rect(center=btn_rect.center))
 
     def draw_win_screen(self):
         if self.game.is_goal(self.current_state):
@@ -195,8 +226,7 @@ class GameVisualizer:
                     self.win_time = pygame.time.get_ticks()
                 
                 if pygame.time.get_ticks() - self.win_time > self.win_delay:
-                    self.game = RicochetRobots(board_size=self.game.size)
-                    self.reset_game()
+                    self.advance_game()                        
             else:
                 self.winning = False
             

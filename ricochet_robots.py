@@ -5,13 +5,34 @@ N_WALLS = 25
 
 class RicochetRobots:
     
-    def __init__(self, board_size=16):
+    def __init__(self, board_size=16, config=None):
         self.size = board_size
         self.colors = ['red', 'blue', 'green', 'orange']
         self.targets = []
         self.walls = set()
         
-        self.start_state = self.setup_random_board()
+        self.current_config = config
+        
+        if config:
+            self.start_state = self.load_from_config(config)
+        else:
+            self.start_state = self.setup_random_board()
+            
+    def load_from_config(self, config):
+        self.size = config.get('size', 16)
+        self.targets = []
+        for target in config.get('targets', []):
+            self.targets.append({
+                'color': target['color'],
+                'pos': tuple(target['pos'])
+            })
+        
+        self.walls = set()
+        for w in config.get('walls', []):
+            self.walls.add(((w[0][0], w[0][1]), (w[1][0], w[1][1])))
+            
+        positions = tuple((r[0], r[1]) for r in config.get('robot_positions', []))
+        return GameState(positions)
     
     def setup_random_board(self):
         all_coords = [(y, x) for y in range(self.size) for x in range(self.size)]
@@ -19,7 +40,7 @@ class RicochetRobots:
         
         start_state = GameState(tuple(robot_positions))
         
-        num_targets = 1#random.randint(1, 4)
+        num_targets = random.randint(1, 4)
         
         available_target_types = self.colors + ['any']
         selected_target_colors = random.sample(available_target_types, num_targets)
