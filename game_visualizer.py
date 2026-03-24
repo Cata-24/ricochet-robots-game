@@ -50,8 +50,14 @@ class GameVisualizer:
         
         self.level_queue = []
         
-        self.reset_btn_rect = pygame.Rect(self.width - 110, 10, 100, 40)
-        self.load_btn_rect = pygame.Rect(self.width - 220, 10, 100, 40)
+        self.algorithms = ['BFS', 'DFS', "Iterative Deepening", "Uniform Cost", 'Greedy', 'A*', "Weighted A*"]
+        self.selected_algo_idx = 0
+        
+        self.algo_btn_rect = pygame.Rect(self.width - 510, 10, 180, 40)
+        self.hint_btn_rect = pygame.Rect(self.width - 320, 10, 70, 40)
+        self.solve_btn_rect = pygame.Rect(self.width - 240, 10, 70, 40)
+        self.load_btn_rect = pygame.Rect(self.width - 160, 10, 70, 40)
+        self.reset_btn_rect = pygame.Rect(self.width - 80, 10, 70, 40)
     
     def trigger_file_dialog(self):
         root = tk.Tk()
@@ -143,6 +149,18 @@ class GameVisualizer:
                 self.trigger_file_dialog()
                 return
             
+            if self.algo_btn_rect.collidepoint(mouse_pos):
+                self.selected_algo_idx = (self.selected_algo_idx + 1) % len(self.algorithms)
+                return
+
+            if self.hint_btn_rect.collidepoint(mouse_pos):
+                self.execute_hint()
+                return
+
+            if self.solve_btn_rect.collidepoint(mouse_pos):
+                self.execute_solve()
+                return
+            
             if mouse_pos[1] > UI_HEIGHT:
                 clicked_col = mouse_pos[0] // CELL_SIZE
                 clicked_row = (mouse_pos[1] - UI_HEIGHT) // CELL_SIZE
@@ -190,13 +208,31 @@ class GameVisualizer:
         move_text = ui_font.render(f"Moves: {self.move_count}", True, BLACK)
         self.screen.blit(move_text, (20, (UI_HEIGHT // 2) - 12))
         
-        for btn_rect, text in [(self.reset_btn_rect, "RESET"), (self.load_btn_rect, "LOAD")]:
-            color = (150, 150, 150) if btn_rect.collidepoint(pygame.mouse.get_pos()) else (180, 180, 180)
+        current_algo = self.algorithms[self.selected_algo_idx]
+
+        buttons = [
+            (self.algo_btn_rect, current_algo),
+            (self.hint_btn_rect, "HINT"),
+            (self.solve_btn_rect, "SOLVE"),
+            (self.load_btn_rect, "LOAD"),
+            (self.reset_btn_rect, "RESET")
+        ]
+
+        for btn_rect, text in buttons:
+            is_algo_btn = text in self.algorithms
+            
+            if btn_rect.collidepoint(pygame.mouse.get_pos()):
+                color = (130, 180, 220) if is_algo_btn else (150, 150, 150)
+            else:
+                color = (170, 210, 250) if is_algo_btn else (180, 180, 180)
+                
             pygame.draw.rect(self.screen, color, btn_rect)
             pygame.draw.rect(self.screen, BLACK, btn_rect, 2)
             
-            btn_font = pygame.font.SysFont('Arial', 18, bold=True)
-            text_surf = btn_font.render(text, True, BLACK)
+            display_text = f"{text} ▶" if is_algo_btn else text
+            
+            btn_font = pygame.font.SysFont('Arial', 16, bold=True)
+            text_surf = btn_font.render(display_text, True, BLACK)
             self.screen.blit(text_surf, text_surf.get_rect(center=btn_rect.center))
 
     def draw_win_screen(self):
@@ -216,6 +252,14 @@ class GameVisualizer:
         self.move_count = 0
         self.selected_robot = None
         self.winning = False
+        
+    def execute_solve(self):
+        current_algo = self.algorithms[self.selected_algo_idx]
+        print(f"Executing {current_algo} from current state")
+
+    def execute_hint(self):
+        current_algo = self.algorithms[self.selected_algo_idx]
+        print(f"Calculating one hint move using {current_algo}")
                 
     def run(self):
         running = True

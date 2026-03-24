@@ -2,6 +2,9 @@ import random
 from game_state import GameState
 
 N_WALLS = 25
+SCRAMBLE_DEPTH_MIN = 100
+SCRAMBLE_DEPTH_MAX = 500
+TARGET_ANY_CHANCE = 0.25
 
 class RicochetRobots:
     
@@ -35,24 +38,6 @@ class RicochetRobots:
         return GameState(positions)
     
     def setup_random_board(self):
-        all_coords = [(y, x) for y in range(self.size) for x in range(self.size)]
-        robot_positions = random.sample(all_coords, 4)
-        
-        start_state = GameState(tuple(robot_positions))
-        
-        num_targets = random.randint(1, 4)
-        
-        available_target_types = self.colors + ['any']
-        selected_target_colors = random.sample(available_target_types, num_targets)
-        
-        valid_target_coords = [pos for pos in all_coords if pos not in robot_positions]
-        target_positions = random.sample(valid_target_coords, num_targets)
-        
-        self.targets = [
-            {'color': color, 'pos': pos} 
-            for color, pos in zip(selected_target_colors, target_positions)
-        ]
-        
         self.walls = set()
         for _ in range(N_WALLS):
             y = random.randint(1, self.size - 2)
@@ -70,7 +55,49 @@ class RicochetRobots:
             if wall_type in ['horizontal', 'L']:
                 self.walls.add(((y, x), (y, x + dx)))
                 self.walls.add(((y, x + dx), (y, x)))
+
+        all_coords = [(y, x) for y in range(self.size) for x in range(self.size)]
+        robot_positions = random.sample(all_coords, 4)
+        start_state = GameState(tuple(robot_positions))
+        
+        current_state = start_state
+        visited = {current_state}
+        scramble_depth = random.randrange(SCRAMBLE_DEPTH_MIN, SCRAMBLE_DEPTH_MAX)
+        
+        for _ in range(scramble_depth):
+            successors = self.get_successors(current_state)
+            unvisited = [s for s in successors if s not in visited]
+            
+            if not unvisited:
+                break
                 
+            current_state = random.choice(unvisited)
+            visited.add(current_state)
+
+        internal_indices = []
+        edge_indices = []
+        for i in range(4):
+            y, x = current_state.robot_positions[i]
+            if 0 < y < self.size - 1 and 0 < x < self.size - 1:
+                internal_indices.append(i)
+            else:
+                edge_indices.append(i)
+
+        num_targets = random.choices([4, 3, 2, 1], weights=[40, 30, 20, 10], k=1)[0]
+        
+        internal_count = min(num_targets, len(internal_indices))
+        edge_count = num_targets - internal_count
+        
+        target_indices = random.sample(internal_indices, internal_count)
+        if edge_count > 0:
+            target_indices.extend(random.sample(edge_indices, edge_count))
+        
+        self.targets = []
+        for i in target_indices:
+            target_pos = current_state.robot_positions[i]
+            target_color = 'any' if random.random() < TARGET_ANY_CHANCE else self.colors[i] 
+            self.targets.append({'color': target_color, 'pos': target_pos})
+
         return start_state
         
     def get_destination(self, state, robot_index, direction):
