@@ -5,7 +5,7 @@ from game_state import GameState
 import tkinter as tk
 from tkinter import filedialog
 import json
-from bfs_solver import solve_bfs
+from algorithms import solve_bfs
 import threading
 import math
 
