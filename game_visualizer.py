@@ -5,14 +5,18 @@ from game_state import GameState
 import tkinter as tk
 from tkinter import filedialog
 import json
+from bfs_solver import solve_bfs
+import threading
+import math
 
-CELL_SIZE = 40
-BOARD_SIZE = 16
+TARGET_BOARD_SIZE = 640 
+
+BOARD_SIZE = 16 
 
 UI_HEIGHT = 60
-WIDTH = CELL_SIZE * BOARD_SIZE
-HEIGHT = (CELL_SIZE * BOARD_SIZE) + UI_HEIGHT
 FPS = 60
+
+MS_TIME_BETWEEN_AUTO_MOVES = 1000
 
 WHITE = (255, 255, 255)
 BLACK = (0, 0, 0)
@@ -31,9 +35,11 @@ COLOR_MAP = {
 class GameVisualizer:
     def __init__(self, game_logic):
         self.game = game_logic
+                
+        self.cell_size = TARGET_BOARD_SIZE // self.game.size 
         
-        self.width = self.game.size * CELL_SIZE
-        self.height = (self.game.size * CELL_SIZE) + UI_HEIGHT
+        self.width = self.game.size * self.cell_size 
+        self.height = self.width + UI_HEIGHT
         
         pygame.init()
         self.screen = pygame.display.set_mode((self.width, self.height))
@@ -53,11 +59,15 @@ class GameVisualizer:
         self.algorithms = ['BFS', 'DFS', "Iterative Deepening", "Uniform Cost", 'Greedy', 'A*', "Weighted A*"]
         self.selected_algo_idx = 0
         
-        self.algo_btn_rect = pygame.Rect(self.width - 510, 10, 180, 40)
-        self.hint_btn_rect = pygame.Rect(self.width - 320, 10, 70, 40)
-        self.solve_btn_rect = pygame.Rect(self.width - 240, 10, 70, 40)
-        self.load_btn_rect = pygame.Rect(self.width - 160, 10, 70, 40)
-        self.reset_btn_rect = pygame.Rect(self.width - 80, 10, 70, 40)
+        self.algo_btn_rect = pygame.Rect(self.width - 525, 10, 190, 40)
+        self.hint_btn_rect = pygame.Rect(self.width - 332, 10, 80, 40)
+        self.solve_btn_rect = pygame.Rect(self.width - 250, 10, 80, 40)
+        self.load_btn_rect = pygame.Rect(self.width - 168, 10, 80, 40)
+        self.reset_btn_rect = pygame.Rect(self.width - 86, 10, 80, 40)
+        
+        self.solution_queue = []
+        self.last_auto_move_time = 0
+        self.is_solving = False
     
     def trigger_file_dialog(self):
         root = tk.Tk()
@@ -88,7 +98,7 @@ class GameVisualizer:
             t_y, t_x = target['pos']
             t_color = COLOR_MAP[target['color']]
             
-            rect = pygame.Rect(t_x * CELL_SIZE, (t_y * CELL_SIZE) + UI_HEIGHT, CELL_SIZE, CELL_SIZE)
+            rect = pygame.Rect(t_x * self.cell_size, (t_y * self.cell_size) + UI_HEIGHT, self.cell_size, self.cell_size)
             if target['color'] == 'any':
                 pygame.draw.rect(self.screen, t_color, rect, 6) 
             else:
@@ -96,23 +106,23 @@ class GameVisualizer:
         
         for (y1, x1), (y2, x2) in self.game.walls:
             if x1 == x2:
-                wall_y = max(y1, y2) * CELL_SIZE
-                pygame.draw.line(self.screen, BLACK, (x1*CELL_SIZE, wall_y + UI_HEIGHT), ((x1+1)*CELL_SIZE, wall_y + UI_HEIGHT), 4)
+                wall_y = max(y1, y2) * self.cell_size
+                pygame.draw.line(self.screen, BLACK, (x1*self.cell_size, wall_y + UI_HEIGHT), ((x1+1)*self.cell_size, wall_y + UI_HEIGHT), 4)
             else:
-                wall_x = max(x1, x2) * CELL_SIZE
-                pygame.draw.line(self.screen, BLACK, (wall_x, UI_HEIGHT + (y1*CELL_SIZE)), (wall_x, UI_HEIGHT + ((y1+1)*CELL_SIZE)), 4)
+                wall_x = max(x1, x2) * self.cell_size
+                pygame.draw.line(self.screen, BLACK, (wall_x, UI_HEIGHT + (y1*self.cell_size)), (wall_x, UI_HEIGHT + ((y1+1)*self.cell_size)), 4)
 
     def draw_robots(self):
         for i, (r_y, r_x) in enumerate(self.current_state.robot_positions):
-            pixel_x = (r_x * CELL_SIZE) + (CELL_SIZE // 2)
-            pixel_y = (r_y * CELL_SIZE) + (CELL_SIZE // 2) + UI_HEIGHT
+            pixel_x = (r_x * self.cell_size) + (self.cell_size // 2)
+            pixel_y = (r_y * self.cell_size) + (self.cell_size // 2) + UI_HEIGHT
             
             color_name = self.game.colors[i]
             color_rgb = COLOR_MAP[color_name] 
-            pygame.draw.circle(self.screen, color_rgb, (pixel_x, pixel_y), CELL_SIZE // 3)
+            pygame.draw.circle(self.screen, color_rgb, (pixel_x, pixel_y), self.cell_size // 3)
             
             if self.selected_robot == i:
-                pygame.draw.circle(self.screen, BLACK, (pixel_x, pixel_y), CELL_SIZE // 3, 3)
+                pygame.draw.circle(self.screen, BLACK, (pixel_x, pixel_y), self.cell_size // 3, 3)
 
     def draw_highlights(self):
         if self.selected_robot is None:
@@ -120,14 +130,14 @@ class GameVisualizer:
             
         color_name = self.game.colors[self.selected_robot]
         color_rgb = COLOR_MAP[color_name]
-        highlight_surface = pygame.Surface((CELL_SIZE, CELL_SIZE))
+        highlight_surface = pygame.Surface((self.cell_size, self.cell_size))
         highlight_surface.set_alpha(100)
         highlight_surface.fill(color_rgb)
         
         for direction in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
             dest = self.game.get_destination(self.current_state, self.selected_robot, direction)
             if dest != self.current_state.robot_positions[self.selected_robot]:
-                self.screen.blit(highlight_surface, (dest[1] * CELL_SIZE, (dest[0] * CELL_SIZE) + UI_HEIGHT))
+                self.screen.blit(highlight_surface, (dest[1] * self.cell_size, (dest[0] * self.cell_size) + UI_HEIGHT))
             
     def handle_input(self, event):
         if event.type == pygame.KEYDOWN:
@@ -135,7 +145,7 @@ class GameVisualizer:
                 pygame.quit()
                 sys.exit()
                 
-        if self.winning:
+        if self.winning or self.solution_queue or self.is_solving:
             return
         
         if event.type == pygame.MOUSEBUTTONDOWN:
@@ -162,8 +172,8 @@ class GameVisualizer:
                 return
             
             if mouse_pos[1] > UI_HEIGHT:
-                clicked_col = mouse_pos[0] // CELL_SIZE
-                clicked_row = (mouse_pos[1] - UI_HEIGHT) // CELL_SIZE
+                clicked_col = mouse_pos[0] // self.cell_size
+                clicked_row = (mouse_pos[1] - UI_HEIGHT) // self.cell_size
                 
                 self.selected_robot = None
                 for i, (r_y, r_x) in enumerate(self.current_state.robot_positions):
@@ -198,7 +208,7 @@ class GameVisualizer:
         self.screen.fill(WHITE)
         for row in range(self.game.size):
             for col in range(self.game.size):
-                rect = pygame.Rect(col * CELL_SIZE, (row * CELL_SIZE) + UI_HEIGHT, CELL_SIZE, CELL_SIZE)
+                rect = pygame.Rect(col * self.cell_size, (row * self.cell_size) + UI_HEIGHT, self.cell_size, self.cell_size)
                 pygame.draw.rect(self.screen, GRAY, rect, 1)
                 
     def draw_ui(self):
@@ -206,7 +216,7 @@ class GameVisualizer:
         
         ui_font = pygame.font.SysFont('Arial', 24, bold=True)
         move_text = ui_font.render(f"Moves: {self.move_count}", True, BLACK)
-        self.screen.blit(move_text, (20, (UI_HEIGHT // 2) - 12))
+        self.screen.blit(move_text, (5, (UI_HEIGHT // 2) - 12))
         
         current_algo = self.algorithms[self.selected_algo_idx]
 
@@ -221,19 +231,25 @@ class GameVisualizer:
         for btn_rect, text in buttons:
             is_algo_btn = text in self.algorithms
             
-            if btn_rect.collidepoint(pygame.mouse.get_pos()):
-                color = (130, 180, 220) if is_algo_btn else (150, 150, 150)
-            else:
+            display_text = f"{text} ▼" if is_algo_btn else text
+            if text == "SOLVE" and self.is_solving:
+                display_text = "SOLVING..."
+                
+            color = (130, 180, 220) if is_algo_btn else (150, 150, 150)
+            if not btn_rect.collidepoint(pygame.mouse.get_pos()):
                 color = (170, 210, 250) if is_algo_btn else (180, 180, 180)
+                
+            if text == "SOLVE" and self.is_solving:
+                color = (100, 100, 100) 
                 
             pygame.draw.rect(self.screen, color, btn_rect)
             pygame.draw.rect(self.screen, BLACK, btn_rect, 2)
             
-            display_text = f"{text} ▶" if is_algo_btn else text
-            
             btn_font = pygame.font.SysFont('Arial', 16, bold=True)
             text_surf = btn_font.render(display_text, True, BLACK)
             self.screen.blit(text_surf, text_surf.get_rect(center=btn_rect.center))
+            
+        
 
     def draw_win_screen(self):
         if self.game.is_goal(self.current_state):
@@ -241,11 +257,38 @@ class GameVisualizer:
             font = pygame.font.SysFont(None, 80)
             text = font.render("YOU WIN!", True, YELLOW)
             
-            text_rect = text.get_rect(center=(WIDTH // 2, HEIGHT // 2))
+            text_rect = text.get_rect(center=(self.width // 2, self.height // 2))
             
             bg_rect = text_rect.inflate(40, 40)
             pygame.draw.rect(self.screen, BLACK, bg_rect)
             self.screen.blit(text, text_rect)
+            
+    def draw_loading_overlay(self):
+        if not self.is_solving:
+            return
+
+        overlay = pygame.Surface((self.width, self.height - UI_HEIGHT))
+        overlay.set_alpha(150)
+        overlay.fill(BLACK)
+        self.screen.blit(overlay, (0, UI_HEIGHT))
+
+        center_x = self.width // 2
+        center_y = UI_HEIGHT + ((self.height - UI_HEIGHT) // 2)
+
+        time_ticks = pygame.time.get_ticks()
+        spin_angle = (time_ticks / 3) % 360
+        
+        arc_rect = pygame.Rect(0, 0, 60, 60)
+        arc_rect.center = (center_x, center_y - 20)
+        
+        pygame.draw.circle(self.screen, (50, 50, 50), arc_rect.center, 30, 6)
+        pygame.draw.arc(self.screen, (100, 200, 255), arc_rect, math.radians(spin_angle), math.radians(spin_angle + 270), 6)
+
+        
+        font = pygame.font.SysFont('Arial', 28, bold=True)
+        text_surf = font.render(f"Solving with {self.algorithms[self.selected_algo_idx]}...", True, WHITE)
+        text_rect = text_surf.get_rect(center=(center_x, center_y + 40))
+        self.screen.blit(text_surf, text_rect)
             
     def reset_game(self):
         self.current_state = self.game.start_state
@@ -254,16 +297,49 @@ class GameVisualizer:
         self.winning = False
         
     def execute_solve(self):
+        if self.is_solving or self.solution_queue or self.winning: 
+            return
+            
+        self.is_solving = True
+        
+        solve_thread = threading.Thread(target=self._run_solver_thread, daemon=True)
+        solve_thread.start()
+
+    def _run_solver_thread(self):
         current_algo = self.algorithms[self.selected_algo_idx]
-        print(f"Executing {current_algo} from current state")
+        print(f"Running {current_algo} in background")
+
+        if current_algo == "BFS":
+            solution_path = solve_bfs(self.game, self.current_state)
+            
+            if solution_path:
+                print(f"Path found! Animating {len(solution_path)} moves.")
+                self.solution_queue = solution_path
+        else:
+            print(f"{current_algo} is not implemented yet!")
+            
+        self.is_solving = False 
 
     def execute_hint(self):
         current_algo = self.algorithms[self.selected_algo_idx]
-        print(f"Calculating one hint move using {current_algo}")
+        print(f"TODO: Calculating one hint move using {current_algo}")
                 
     def run(self):
         running = True
         while running:
+            current_time = pygame.time.get_ticks()
+            if self.solution_queue and (current_time - self.last_auto_move_time > MS_TIME_BETWEEN_AUTO_MOVES):
+                robot_idx, direction = self.solution_queue.pop(0)
+                
+                new_pos = self.game.get_destination(self.current_state, robot_idx, direction)
+                new_positions = list(self.current_state.robot_positions)
+                new_positions[robot_idx] = new_pos
+                
+                self.current_state = GameState(tuple(new_positions))
+                self.move_count += 1
+                
+                self.last_auto_move_time = current_time
+                
             if self.game.is_goal(self.current_state):
                 if not self.winning:
                     self.winning = True
@@ -286,6 +362,8 @@ class GameVisualizer:
             self.draw_robots()
             self.draw_ui()
             
+            self.draw_loading_overlay()
+            
             if self.winning:
                 self.draw_win_screen()
             
@@ -296,7 +374,7 @@ class GameVisualizer:
         sys.exit()
 
 if __name__ == "__main__":
-    size = 16
+    size = BOARD_SIZE
     logic = RicochetRobots(board_size=size)
     
     app = GameVisualizer(logic)

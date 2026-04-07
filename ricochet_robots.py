@@ -1,9 +1,9 @@
 import random
 from game_state import GameState
 
-N_WALLS = 25
-SCRAMBLE_DEPTH_MIN = 100
-SCRAMBLE_DEPTH_MAX = 500
+N_WALLS = 0.3
+SCRAMBLE_DEPTH_MIN = 200
+SCRAMBLE_DEPTH_MAX = 5000
 TARGET_ANY_CHANCE = 0.25
 
 class RicochetRobots:
@@ -39,7 +39,10 @@ class RicochetRobots:
     
     def setup_random_board(self):
         self.walls = set()
-        for _ in range(N_WALLS):
+        
+        total_cells = self.size * self.size
+        num_wall_structures = int((total_cells * N_WALLS) / 1.5)
+        for _ in range(num_wall_structures):
             y = random.randint(1, self.size - 2)
             x = random.randint(1, self.size - 2)
             
