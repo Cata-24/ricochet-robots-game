@@ -32,3 +32,69 @@ def solve_bfs(env, start_state):
                         
     print(f"No solution exists. Nodes checked: {nodes_expanded}")
     return None
+
+
+def solve_dfs(env, start_state):
+    frontier = [(start_state, [])]
+    
+    explored = {start_state}
+    nodes_expanded = 0
+
+    while frontier:
+        current_state, path = frontier.pop()
+        nodes_expanded += 1
+        
+        if env.is_goal(current_state):
+            print(f"DFS Solution Found! Moves: {len(path)} | Nodes checked: {nodes_expanded}")
+            return path
+            
+        for i in range(len(current_state.robot_positions)):
+            for direction in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+                new_pos = env.get_destination(current_state, i, direction)
+                
+                if new_pos != current_state.robot_positions[i]:
+                    new_positions = list(current_state.robot_positions)
+                    new_positions[i] = new_pos
+                    
+                    new_state = GameState(tuple(new_positions))
+                    
+                    if new_state not in explored:
+                        explored.add(new_state)
+                        frontier.append((new_state, path + [(i, direction)]))
+                        
+    print(f"No solution exists. Nodes checked: {nodes_expanded}")
+    return None
+
+def solve_iterative_deepening(env, start_state):
+    def dls(current_state, path, depth_limit, explored):
+        if env.is_goal(current_state):
+            return path
+        if len(path) >= depth_limit:
+            return None
+        
+        for i in range(len(current_state.robot_positions)):
+            for direction in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+                new_pos = env.get_destination(current_state, i, direction)
+                if new_pos != current_state.robot_positions[i]:
+                    new_positions = list(current_state.robot_positions)
+                    new_positions[i] = new_pos
+                    new_state = GameState(tuple(new_positions))
+                    
+                    if new_state not in explored:
+                        explored.add(new_state)
+                        result = dls(new_state, path + [(i, direction)], depth_limit, explored)
+                        if result is not None:
+                            return result
+                        explored.discard(new_state)
+
+        return None
+
+    depth_limit = 0
+    while True:                          
+        explored = {start_state}
+        result = dls(start_state, [], depth_limit, explored)
+        if result is not None:
+            print(f"IDDFS Solution Found! Moves: {len(result)} | Depth: {depth_limit}")
+            return result
+        print(f"No solution at depth {depth_limit}, increasing...")
+        depth_limit += 1
