@@ -1,6 +1,7 @@
 from collections import deque
 from game_state import GameState
-
+from queue import PriorityQueue
+from itertools import count
 
 def solve_bfs(env, start_state):
     frontier = deque([(start_state, [])])
@@ -98,3 +99,42 @@ def solve_iterative_deepening(env, start_state):
             return result
         print(f"No solution at depth {depth_limit}, increasing...")
         depth_limit += 1
+
+def solve_greedy(env, start_state):
+    frontier = PriorityQueue()
+    counter = count()
+
+    frontier.put((env.heuristic(start_state), next(counter), start_state, []))
+
+    explored = set()
+    nodes_expanded = 0
+
+    while not frontier.empty():
+        _, _, current_state, path = frontier.get()
+        nodes_expanded += 1
+
+        if current_state in explored:
+            continue
+        explored.add(current_state)
+
+        if env.is_goal(current_state):
+            print(f"Greedy Solution Found! Moves: {len(path)} | Nodes checked: {nodes_expanded}")
+            return path
+
+        for i in range(len(current_state.robot_positions)):
+            for direction in [(-1,0), (1,0), (0,-1), (0,1)]:
+                new_pos = env.get_destination(current_state, i, direction)
+
+                if new_pos != current_state.robot_positions[i]:
+                    new_positions = list(current_state.robot_positions)
+                    new_positions[i] = new_pos
+
+                    new_state = GameState(tuple(new_positions))
+
+                    if new_state not in explored:
+                        frontier.put((
+                            env.heuristic(new_state),
+                            next(counter), 
+                            new_state,
+                            path + [(i, direction)]
+                        ))

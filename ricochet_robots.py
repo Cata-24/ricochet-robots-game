@@ -1,5 +1,6 @@
 import random
 from game_state import GameState
+from collections import deque
 
 N_WALLS = 0.3
 SCRAMBLE_DEPTH_MIN = 200
@@ -20,6 +21,17 @@ class RicochetRobots:
             self.start_state = self.load_from_config(config)
         else:
             self.start_state = self.setup_random_board()
+            
+        self.target_robot = self._find_target_robot()
+        self.precomputed = self.precompute_heuristic()
+
+    def _find_target_robot(self):
+        if not self.targets:
+            return None
+        target = self.targets[0]
+        if target['color'] == 'any':
+            return None
+        return self.colors.index(target['color'])
             
     def load_from_config(self, config):
         self.size = config.get('size', 16)
@@ -142,3 +154,52 @@ class RicochetRobots:
                 idx = self.colors.index(target['color'])
                 if state.robot_positions[idx] != t_pos: return False
         return True
+    
+    def precompute_heuristic(self):
+        directions = [(-1,0),(1,0),(0,-1),(0,1)]
+        dist = {}
+        queue = deque()
+
+        goal = self.targets[0]['pos']  # usa o primeiro target
+        dist[goal] = 0
+        queue.append(goal)
+
+        while queue:
+            pos = queue.popleft()
+
+            for d in directions:
+                prev = self.reverse_slide(pos, d)
+
+                if prev not in dist:
+                    dist[prev] = dist[pos] + 1
+                    queue.append(prev)
+
+        return dist
+
+    def reverse_slide(self, pos, direction):
+        y, x = pos
+        dy, dx = direction
+
+        while self.is_free((y - dy, x - dx)):
+            y -= dy
+            x -= dx
+
+        return (y, x)
+    
+    def is_free(self, pos):
+        y, x = pos
+
+        if not (0 <= y < self.size and 0 <= x < self.size):
+            return False
+
+        return True
+
+    def heuristic(self, state):
+        if self.target_robot is None:
+            return min(
+                self.precomputed.get(robot, 9999)
+                for robot in state.robot_positions
+            )
+
+        robot = state.robot_positions[self.target_robot]
+        return self.precomputed.get(robot, 9999)

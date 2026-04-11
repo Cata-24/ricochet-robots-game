@@ -5,7 +5,7 @@ from game_state import GameState
 import tkinter as tk
 from tkinter import filedialog
 import json
-from algorithms import solve_bfs, solve_dfs, solve_iterative_deepening
+from algorithms import solve_bfs, solve_dfs, solve_iterative_deepening, solve_greedy
 import threading
 import math
 
@@ -329,6 +329,13 @@ class GameVisualizer:
                 print(f"Path found! Animating {len(solution_path)} moves.")
                 self.solution_queue = solution_path
                 
+        elif current_algo == "Greedy":
+            solution_path = solve_greedy(self.game, self.current_state)
+        
+            if solution_path:
+                print(f"Path found! Animating {len(solution_path)} moves.")
+                self.solution_queue = solution_path
+        
         else:
             print(f"{current_algo} is not implemented yet!")
             
