@@ -160,7 +160,7 @@ class RicochetRobots:
         dist = {}
         queue = deque()
 
-        goal = self.targets[0]['pos']  # usa o primeiro target
+        goal = self.targets[0]['pos']
         dist[goal] = 0
         queue.append(goal)
 
