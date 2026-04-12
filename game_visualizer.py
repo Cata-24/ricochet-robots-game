@@ -5,7 +5,7 @@ from game_state import GameState
 import tkinter as tk
 from tkinter import filedialog
 import json
-from algorithms import solve_bfs, solve_dfs, solve_iterative_deepening, solve_greedy
+from algorithms import solve_bfs, solve_dfs, solve_iterative_deepening, solve_greedy, solve_uniform_cost, solve_astar, solve_weighted_astar
 import threading
 import math
 
@@ -312,24 +312,31 @@ class GameVisualizer:
         current_algo = self.algorithms[self.selected_algo_idx]
         print(f"Running {current_algo} in background")
         
+        path = []
+        
         if current_algo == "BFS":
-            solution_path, _ = solve_bfs(self.game, self.current_state)
+            path, _ = solve_bfs(self.game, self.current_state)
         
         elif current_algo == "DFS":
-            solution_path, _ = solve_dfs(self.game, self.current_state)
+            path, _ = solve_dfs(self.game, self.current_state)
         
         elif current_algo == "Iterative Deepening":
-            solution_path, _ = solve_iterative_deepening(self.game, self.current_state)
+            path, _ = solve_iterative_deepening(self.game, self.current_state)
                 
         elif current_algo == "Greedy":
-            solution_path, _ = solve_greedy(self.game, self.current_state)
-        
+            path, _ = solve_greedy(self.game, self.current_state)
+        elif current_algo == "Uniform Cost":
+            path, _ = solve_uniform_cost(self.game, self.current_state)
+        elif current_algo == "A*":
+            path, _ = solve_astar(self.game, self.current_state)
+        elif current_algo == "Weighted A*":
+            path, _ = solve_weighted_astar(self.game, self.current_state)
         else:
             print(f"{current_algo} is not implemented yet!")
             
-        if solution_path:
-            print(f"Path found! Animating {len(solution_path)} moves.")
-            self.solution_queue = solution_path
+        if path and len(path) > 0:
+            print(f"Path found! Animating {len(path)} moves.")
+            self.solution_queue = path
         else:
             print("The algorithm wasn't able to solve the level")
             
@@ -361,6 +368,14 @@ class GameVisualizer:
             path, _ = solve_greedy(self.game, self.current_state)
         elif current_algo == "Iterative Deepening":
             path, _ = solve_iterative_deepening(self.game, self.current_state)
+        elif current_algo == "Uniform Cost":
+            path, _ = solve_uniform_cost(self.game, self.current_state)
+        elif current_algo == "A*":
+            path, _ = solve_astar(self.game, self.current_state)
+        elif current_algo == "Weighted A*":
+            path, _ = solve_weighted_astar(self.game, self.current_state)
+        else:
+            print(f"{current_algo} is not implemented yet!")
 
         if path and len(path) > 0:
             self.hint_queue = path

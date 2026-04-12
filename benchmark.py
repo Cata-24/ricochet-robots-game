@@ -6,9 +6,10 @@ import algorithms
 
 NUM_LEVELS = 30
 BOARD_SIZE = 16
-ALGORITHMS = ['BFS', 'DFS', "Iterative Deepening", 'Greedy']#, "Uniform Cost", 'A*', "Weighted A*"]
+ALGORITHMS = ['BFS', 'DFS', "Iterative Deepening", 'Greedy', "Uniform Cost", 'A*']#, "Weighted A*"]
 OUTPUT_FILE = 'search_benchmarks.csv'
 MAX_NODES_LIMIT = 500000
+MAX_DEPTH_LIMIT = 25
 
 def run_benchmarks():
     results = []
@@ -26,14 +27,21 @@ def run_benchmarks():
             start_time = time.perf_counter()
 
             if algo_name == 'BFS':
-                path, nodes = algorithms.solve_bfs(env, env.start_state, max_nodes=MAX_NODES_LIMIT)
+                path, nodes = algorithms.solve_bfs(env, env.start_state, max_nodes=MAX_NODES_LIMIT, max_depth=MAX_DEPTH_LIMIT)
             elif algo_name == 'DFS':
-                path, nodes = algorithms.solve_dfs(env, env.start_state, max_nodes=MAX_NODES_LIMIT)
+                path, nodes = algorithms.solve_dfs(env, env.start_state, max_nodes=MAX_NODES_LIMIT, max_depth=MAX_DEPTH_LIMIT)
             elif algo_name == 'Iterative Deepening':
-                path, nodes = algorithms.solve_iterative_deepening(env, env.start_state, max_nodes=MAX_NODES_LIMIT)
+                path, nodes = algorithms.solve_iterative_deepening(env, env.start_state, max_nodes=MAX_NODES_LIMIT, max_depth=MAX_DEPTH_LIMIT)
             elif algo_name == 'Greedy':
                 path, nodes = algorithms.solve_greedy(env, env.start_state, max_nodes=MAX_NODES_LIMIT)
-
+            elif algo_name == 'Uniform Cost':
+                path, nodes = algorithms.solve_uniform_cost(env, env.start_state, max_nodes=MAX_NODES_LIMIT)
+            elif algo_name == 'A*':
+                path, nodes = algorithms.solve_astar(env, env.start_state, max_nodes=MAX_NODES_LIMIT)
+            elif algo_name == 'WA* (W=1.5)':
+                path, nodes = algorithms.solve_weighted_astar(env, env.start_state, weight=1.5, max_nodes=MAX_NODES_LIMIT)
+            elif algo_name == 'WA* (W=2.0)':
+                path, nodes = algorithms.solve_weighted_astar(env, env.start_state, weight=2.0, max_nodes=MAX_NODES_LIMIT)
                 
             end_time = time.perf_counter()
             _, peak_mem = tracemalloc.get_traced_memory()

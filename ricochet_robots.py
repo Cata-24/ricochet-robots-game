@@ -238,3 +238,23 @@ class RicochetRobots:
             total_h += cost
             
         return total_h
+    
+    # Single Robot Heuristic: Doesn't consider that some levels require using robots as obstacles
+    def heuristic_basic(self, state):
+        total_h = 0
+        
+        for target in self.targets:
+            t_pos = target['pos']
+            t_color = target['color']
+            dist_map = self.all_distance_maps[t_pos]
+            
+            if t_color == 'any':
+                cost = min(dist_map.get(p, 9999) for p in state.robot_positions)
+            else:
+                idx = self.colors.index(t_color)
+                r_pos = state.robot_positions[idx]
+                cost = dist_map.get(r_pos, 9999)
+                    
+            total_h += cost
+            
+        return total_h

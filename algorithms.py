@@ -3,7 +3,7 @@ from game_state import GameState
 from queue import PriorityQueue
 from itertools import count
 
-def solve_bfs(env, start_state, max_nodes=100000, max_depth=20):
+def solve_bfs(env, start_state, max_nodes=5000000, max_depth=50):
     frontier = deque([(start_state, [])])
     
     explored = {start_state}
@@ -44,7 +44,7 @@ def solve_bfs(env, start_state, max_nodes=100000, max_depth=20):
     return None, nodes_expanded
 
 
-def solve_dfs(env, start_state, max_nodes=100000, max_depth=50):
+def solve_dfs(env, start_state, max_nodes=5000000, max_depth=50):
     frontier = [(start_state, [])]
     
     explored = {start_state}
@@ -83,7 +83,7 @@ def solve_dfs(env, start_state, max_nodes=100000, max_depth=50):
     print(f"No solution found within limits. Nodes: {nodes_expanded}")
     return None, nodes_expanded
 
-def solve_iterative_deepening(env, start_state, max_depth=20, max_nodes=200000):
+def solve_iterative_deepening(env, start_state, max_depth=50, max_nodes=5000000):
     total_nodes_expanded = 0
     
     def dls(current_state, path, depth_limit, explored):
@@ -135,7 +135,7 @@ def solve_iterative_deepening(env, start_state, max_depth=20, max_nodes=200000):
 
     return None, total_nodes_expanded
 
-def solve_greedy(env, start_state, max_nodes=50000):
+def solve_greedy(env, start_state, max_nodes=5000000):
     frontier = PriorityQueue()
     counter = count()
 
@@ -172,6 +172,157 @@ def solve_greedy(env, start_state, max_nodes=50000):
                     if new_state not in explored:
                         frontier.put((
                             env.heuristic(new_state),
+                            next(counter), 
+                            new_state,
+                            path + [(i, direction)]
+                        ))
+
+    return None, nodes_expanded
+
+def solve_uniform_cost(env, start_state, max_nodes=5000000):
+    frontier = PriorityQueue()
+    counter = count()
+
+    frontier.put((0, next(counter), start_state, []))
+
+    explored_costs = {}
+    nodes_expanded = 0
+
+    while not frontier.empty():
+        g_cost, _, current_state, path = frontier.get()
+        nodes_expanded += 1
+
+        if nodes_expanded >= max_nodes:
+            print(f"UCS aborted: Exceeded {max_nodes} nodes.")
+            return None, nodes_expanded
+
+        if current_state in explored_costs and explored_costs[current_state] <= g_cost:
+            continue
+        explored_costs[current_state] = g_cost
+
+        if env.is_goal(current_state):
+            print(f"UCS Solution Found! Moves: {len(path)} | Nodes checked: {nodes_expanded}")
+            return path, nodes_expanded
+
+        for i in range(len(current_state.robot_positions)):
+            for direction in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+                new_pos = env.get_destination(current_state, i, direction)
+
+                if new_pos != current_state.robot_positions[i]:
+                    new_positions = list(current_state.robot_positions)
+                    new_positions[i] = new_pos
+                    new_state = GameState(tuple(new_positions))
+
+                    new_g_cost = g_cost + 1
+
+                    if new_state not in explored_costs or new_g_cost < explored_costs[new_state]:
+                        frontier.put((
+                            new_g_cost,
+                            next(counter),
+                            new_state,
+                            path + [(i, direction)]
+                        ))
+
+    return None, nodes_expanded
+
+def solve_astar(env, start_state, max_nodes=5000000):
+    frontier = PriorityQueue()
+    counter = count()
+
+    initial_h = env.heuristic(start_state)
+    frontier.put((initial_h, next(counter), start_state, []))
+
+    explored_costs = {}
+    nodes_expanded = 0
+
+    while not frontier.empty():
+        f_cost, _, current_state, path = frontier.get()
+        nodes_expanded += 1
+
+        if nodes_expanded >= max_nodes:
+            print(f"A* aborted: Exceeded {max_nodes} nodes.")
+            return None, nodes_expanded
+
+        g_cost = len(path)
+
+        if current_state in explored_costs and explored_costs[current_state] <= g_cost:
+            continue
+        explored_costs[current_state] = g_cost
+
+        if env.is_goal(current_state):
+            print(f"A* Solution Found! Moves: {len(path)} | Nodes checked: {nodes_expanded}")
+            return path, nodes_expanded
+
+        for i in range(len(current_state.robot_positions)):
+            for direction in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+                new_pos = env.get_destination(current_state, i, direction)
+
+                if new_pos != current_state.robot_positions[i]:
+                    new_positions = list(current_state.robot_positions)
+                    new_positions[i] = new_pos
+                    new_state = GameState(tuple(new_positions))
+
+                    new_g_cost = g_cost + 1
+
+                    if new_state not in explored_costs or new_g_cost < explored_costs[new_state]:
+                        h_cost = env.heuristic(new_state)
+                        new_f_cost = new_g_cost + h_cost
+                        
+                        frontier.put((
+                            new_f_cost,
+                            next(counter), 
+                            new_state,
+                            path + [(i, direction)]
+                        ))
+
+    return None, nodes_expanded
+
+
+def solve_weighted_astar(env, start_state, weight=1.5, max_nodes=5000000):
+    frontier = PriorityQueue()
+    counter = count()
+
+    initial_h = env.heuristic(start_state)
+    frontier.put((initial_h * weight, next(counter), start_state, []))
+
+    explored_costs = {}
+    nodes_expanded = 0
+
+    while not frontier.empty():
+        f_cost, _, current_state, path = frontier.get()
+        nodes_expanded += 1
+
+        if nodes_expanded >= max_nodes:
+            print(f"Weighted A* (W={weight}) aborted: Exceeded {max_nodes} nodes.")
+            return None, nodes_expanded
+
+        g_cost = len(path)
+
+        if current_state in explored_costs and explored_costs[current_state] <= g_cost:
+            continue
+        explored_costs[current_state] = g_cost
+
+        if env.is_goal(current_state):
+            print(f"Weighted A* (W={weight}) Solution Found! Moves: {len(path)} | Nodes checked: {nodes_expanded}")
+            return path, nodes_expanded
+
+        for i in range(len(current_state.robot_positions)):
+            for direction in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+                new_pos = env.get_destination(current_state, i, direction)
+
+                if new_pos != current_state.robot_positions[i]:
+                    new_positions = list(current_state.robot_positions)
+                    new_positions[i] = new_pos
+                    new_state = GameState(tuple(new_positions))
+
+                    new_g_cost = g_cost + 1
+
+                    if new_state not in explored_costs or new_g_cost < explored_costs[new_state]:
+                        h_cost = env.heuristic(new_state)
+                        new_f_cost = new_g_cost + (weight * h_cost)
+                        
+                        frontier.put((
+                            new_f_cost,
                             next(counter), 
                             new_state,
                             path + [(i, direction)]
