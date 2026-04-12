@@ -8,6 +8,7 @@ NUM_LEVELS = 10
 BOARD_SIZE = 16
 ALGORITHMS = ['BFS', 'DFS', "Iterative Deepening", 'Greedy']#, "Uniform Cost", 'A*', "Weighted A*"]
 OUTPUT_FILE = 'search_benchmarks.csv'
+MAX_NODES_LIMIT = 500000
 
 def run_benchmarks():
     results = []
@@ -25,27 +26,29 @@ def run_benchmarks():
             start_time = time.perf_counter()
 
             if algo_name == 'BFS':
-                path, nodes = algorithms.solve_bfs(env, env.start_state)
+                path, nodes = algorithms.solve_bfs(env, env.start_state, max_nodes=MAX_NODES_LIMIT)
             elif algo_name == 'DFS':
-                path, nodes = algorithms.solve_dfs(env, env.start_state)
+                path, nodes = algorithms.solve_dfs(env, env.start_state, max_nodes=MAX_NODES_LIMIT)
             elif algo_name == 'Iterative Deepening':
-                path, nodes = algorithms.solve_iterative_deepening(env, env.start_state)
+                path, nodes = algorithms.solve_iterative_deepening(env, env.start_state, max_nodes=MAX_NODES_LIMIT)
             elif algo_name == 'Greedy':
-                path, nodes = algorithms.solve_greedy(env, env.start_state)
+                path, nodes = algorithms.solve_greedy(env, env.start_state, max_nodes=MAX_NODES_LIMIT)
 
                 
             end_time = time.perf_counter()
-            current_mem, peak_mem = tracemalloc.get_traced_memory()
+            _, peak_mem = tracemalloc.get_traced_memory()
             tracemalloc.stop()
             
             exec_time_ms = (end_time - start_time) * 1000
             peak_mem_mb = peak_mem / (1024 * 1024)
             path_length = len(path) if path else -1
             
+            was_aborted = (path is None and nodes >= MAX_NODES_LIMIT)
+            
             results.append({
                 'Level': level_idx + 1,
                 'Algorithm': algo_name,
-                'Found Solution': path is not None,
+                'Status': 'ABORTED' if was_aborted else ('SUCCESS' if path else 'UNSOLVABLE'),
                 'Path Length': path_length,
                 'Nodes Expanded': nodes,
                 'Time (ms)': round(exec_time_ms, 2),

@@ -3,7 +3,7 @@ from game_state import GameState
 from queue import PriorityQueue
 from itertools import count
 
-def solve_bfs(env, start_state):
+def solve_bfs(env, start_state, max_nodes=100000, max_depth=20):
     frontier = deque([(start_state, [])])
     
     explored = {start_state}
@@ -12,6 +12,15 @@ def solve_bfs(env, start_state):
     while frontier:
         current_state, path = frontier.popleft()
         nodes_expanded += 1
+        
+        # Safety 1 against memory limit error
+        if nodes_expanded >= max_nodes:
+            print(f"BFS aborted: Node limit ({max_nodes}) reached.")
+            return None, nodes_expanded
+
+        # Safety 1 against memory limit error
+        if len(path) >= max_depth:
+            continue
         
         if env.is_goal(current_state):
             print(f"BFS Solution Found! Moves: {len(path)} | Nodes checked: {nodes_expanded}")
@@ -35,7 +44,7 @@ def solve_bfs(env, start_state):
     return None, nodes_expanded
 
 
-def solve_dfs(env, start_state):
+def solve_dfs(env, start_state, max_nodes=100000, max_depth=50):
     frontier = [(start_state, [])]
     
     explored = {start_state}
@@ -44,9 +53,18 @@ def solve_dfs(env, start_state):
     while frontier:
         current_state, path = frontier.pop()
         nodes_expanded += 1
-        
+
+        # Safety 1 against memory limit error
+        if nodes_expanded >= max_nodes:
+            print(f"DFS aborted: Node limit ({max_nodes}) reached.")
+            return None, nodes_expanded
+
+        # Safety 2 against memory limit error
+        if len(path) >= max_depth:
+            continue
+
         if env.is_goal(current_state):
-            print(f"DFS Solution Found! Moves: {len(path)} | Nodes checked: {nodes_expanded}")
+            print(f"DFS Solution Found! Moves: {len(path)} | Nodes: {nodes_expanded}")
             return path, nodes_expanded
             
         for i in range(len(current_state.robot_positions)):
@@ -56,22 +74,25 @@ def solve_dfs(env, start_state):
                 if new_pos != current_state.robot_positions[i]:
                     new_positions = list(current_state.robot_positions)
                     new_positions[i] = new_pos
-                    
                     new_state = GameState(tuple(new_positions))
                     
                     if new_state not in explored:
                         explored.add(new_state)
                         frontier.append((new_state, path + [(i, direction)]))
                         
-    print(f"No solution exists. Nodes checked: {nodes_expanded}")
+    print(f"No solution found within limits. Nodes: {nodes_expanded}")
     return None, nodes_expanded
 
-def solve_iterative_deepening(env, start_state, max_depth=20):
+def solve_iterative_deepening(env, start_state, max_depth=20, max_nodes=200000):
     total_nodes_expanded = 0
     
     def dls(current_state, path, depth_limit, explored):
         nonlocal total_nodes_expanded
         total_nodes_expanded += 1
+        
+        # Safety against memory limit error
+        if total_nodes_expanded >= max_nodes:
+            return "LIMIT_REACHED"
         
         if env.is_goal(current_state):
             return path
@@ -89,8 +110,12 @@ def solve_iterative_deepening(env, start_state, max_depth=20):
                     if new_state not in explored:
                         explored.add(new_state)
                         result = dls(new_state, path + [(i, direction)], depth_limit, explored)
+                        
+                        if result == "LIMIT_REACHED":
+                            return "LIMIT_REACHED"
                         if result is not None:
                             return result
+
                         explored.discard(new_state)
 
         return None
@@ -98,9 +123,14 @@ def solve_iterative_deepening(env, start_state, max_depth=20):
     for depth_limit in range(max_depth + 1):
         explored = {start_state}
         result = dls(start_state, [], depth_limit, explored)
+        if result == "LIMIT_REACHED":
+            print(f"IDDFS aborted: Reached node limit ({max_nodes})")
+            return None, total_nodes_expanded
+        
         if result is not None:
             print(f"IDDFS Solution Found! Moves: {len(result)} | Depth: {depth_limit}")
             return result, total_nodes_expanded
+        
         print(f"No solution at depth {depth_limit}, increasing...")
 
     return None, total_nodes_expanded

@@ -49,6 +49,7 @@ class GameVisualizer:
         self.current_state = self.game.start_state
         self.selected_robot = None
         self.move_count = 0
+        self.hint_queue = []
         
         self.winning = False
         self.win_time = 0
@@ -203,6 +204,7 @@ class GameVisualizer:
                         new_positions = list(self.current_state.robot_positions)
                         new_positions[self.selected_robot] = new_pos
                         self.current_state = GameState(tuple(new_positions))
+                        self.hint_queue = []
 
     def draw_grid(self):
         self.screen.fill(WHITE)
@@ -295,6 +297,7 @@ class GameVisualizer:
         self.move_count = 0
         self.selected_robot = None
         self.winning = False
+        self.hint_queue = []
         
     def execute_solve(self):
         if self.is_solving or self.solution_queue or self.winning: 
@@ -333,8 +336,38 @@ class GameVisualizer:
         self.is_solving = False 
 
     def execute_hint(self):
+        if self.is_solving or self.solution_queue:
+            return
+
+        if self.hint_queue:
+            self.solution_queue = [self.hint_queue.pop(0)]
+            self.last_auto_move_time = pygame.time.get_ticks()
+            return
+
+        self.is_solving = True
+        hint_thread = threading.Thread(target=self._run_hint_thread, daemon=True)
+        hint_thread.start()
+
+    def _run_hint_thread(self):
         current_algo = self.algorithms[self.selected_algo_idx]
-        print(f"TODO: Calculating one hint move using {current_algo}")
+                
+        path = None
+        
+        if current_algo == "BFS":
+            path, _ = solve_bfs(self.game, self.current_state)
+        elif current_algo == "DFS":
+            path, _ = solve_dfs(self.game, self.current_state)
+        elif current_algo == "Greedy":
+            path, _ = solve_greedy(self.game, self.current_state)
+        elif current_algo == "Iterative Deepening":
+            path, _ = solve_iterative_deepening(self.game, self.current_state)
+
+        if path and len(path) > 0:
+            self.hint_queue = path
+            self.solution_queue = [self.hint_queue.pop(0)]
+            self.last_auto_move_time = pygame.time.get_ticks()
+        
+        self.is_solving = False
                 
     def run(self):
         running = True

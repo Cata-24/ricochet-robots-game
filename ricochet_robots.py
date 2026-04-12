@@ -5,7 +5,7 @@ from collections import deque
 N_WALLS = 0.3
 SCRAMBLE_DEPTH_MIN = 200
 SCRAMBLE_DEPTH_MAX = 5000
-TARGET_ANY_CHANCE = 0.25
+TARGET_ANY_CHANCE = 0.15
 
 class RicochetRobots:
     
