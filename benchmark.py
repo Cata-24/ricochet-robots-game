@@ -4,7 +4,7 @@ import csv
 from ricochet_robots import RicochetRobots
 import algorithms
 
-NUM_LEVELS = 10
+NUM_LEVELS = 30
 BOARD_SIZE = 16
 ALGORITHMS = ['BFS', 'DFS', "Iterative Deepening", 'Greedy']#, "Uniform Cost", 'A*', "Weighted A*"]
 OUTPUT_FILE = 'search_benchmarks.csv'
