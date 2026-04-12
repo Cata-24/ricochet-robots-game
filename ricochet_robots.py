@@ -22,16 +22,7 @@ class RicochetRobots:
         else:
             self.start_state = self.setup_random_board()
             
-        self.target_robot = self._find_target_robot()
         self.precompute_heuristic()
-
-    def _find_target_robot(self):
-        if not self.targets:
-            return None
-        target = self.targets[0]
-        if target['color'] == 'any':
-            return None
-        return self.colors.index(target['color'])
             
     def load_from_config(self, config):
         self.size = config.get('size', 16)
@@ -61,6 +52,7 @@ class RicochetRobots:
             dy = random.choice([-1, 1])
             dx = random.choice([-1, 1])
             
+            # L adds both an horizontal and vertical wall in that position
             wall_type = random.choice(['vertical', 'horizontal', 'L'])
             
             if wall_type in ['vertical', 'L']:
@@ -79,6 +71,7 @@ class RicochetRobots:
         visited = {current_state}
         scramble_depth = random.randrange(SCRAMBLE_DEPTH_MIN, SCRAMBLE_DEPTH_MAX)
         
+        # Take the start_state and make random moves scramble_depth times
         for _ in range(scramble_depth):
             successors = self.get_successors(current_state)
             unvisited = [s for s in successors if s not in visited]
@@ -89,6 +82,7 @@ class RicochetRobots:
             current_state = random.choice(unvisited)
             visited.add(current_state)
 
+        # Way to reduce the chance of targets being on the borders (makes the game too easy for real players)
         internal_indices = []
         edge_indices = []
         for i in range(4):
@@ -119,6 +113,7 @@ class RicochetRobots:
         y, x = state.robot_positions[robot_index]
         dy, dx = direction
         
+        # Move one step at a time until the robot hits something
         while True:
             next_y = y + dy
             next_x = x + dx
@@ -162,6 +157,7 @@ class RicochetRobots:
             if t_pos not in self.all_distance_maps:
                 self.all_distance_maps[t_pos] = self.generate_single_dist_map(t_pos)
 
+    # Compute the distance from a position to the target in moves (assuming the robot is the only one on the board)
     def generate_single_dist_map(self, goal):
         directions = [(-1, 0), (1, 0), (0, -1), (0, 1)]
         dist = {}
@@ -177,10 +173,7 @@ class RicochetRobots:
                 forward_y = y + dy
                 forward_x = x + dx
                 
-                is_blocked = (
-                    not (0 <= forward_y < self.size and 0 <= forward_x < self.size) 
-                    or (((y, x), (forward_y, forward_x)) in self.walls)
-                )
+                is_blocked = (not (0 <= forward_y < self.size and 0 <= forward_x < self.size) or (((y, x), (forward_y, forward_x)) in self.walls))
 
                 if is_blocked:
                     back_y, back_x = y, x
@@ -202,6 +195,8 @@ class RicochetRobots:
 
         return dist
 
+    # Method to check if a position has any wall in one of its square edges
+    # For targets' position, this checks if its possible for a robot to reach it without any helper robot
     def has_stopping_walls(self, pos):
         y, x = pos
         
@@ -219,6 +214,8 @@ class RicochetRobots:
         
         return has_horizontal_wall and has_vertical_wall
 
+    # Heuristic that computes the minimum moves required for each robot to reach its specific target
+    # Lower total_h means that a state is closer to the winning state in moves needed to reach it.
     def heuristic(self, state):
         total_h = 0
         
@@ -236,7 +233,7 @@ class RicochetRobots:
                 
             if 0 < cost < 9999:
                 if not self.has_stopping_walls(t_pos):
-                    cost += 1
+                    cost += 1 # To reach that target the robot will need a helper robot, so at least one additional move
                     
             total_h += cost
             
