@@ -66,7 +66,7 @@ def solve_dfs(env, start_state):
     print(f"No solution exists. Nodes checked: {nodes_expanded}")
     return None, nodes_expanded
 
-def solve_iterative_deepening(env, start_state):
+def solve_iterative_deepening(env, start_state, max_depth=20):
     total_nodes_expanded = 0
     
     def dls(current_state, path, depth_limit, explored):
@@ -74,9 +74,9 @@ def solve_iterative_deepening(env, start_state):
         total_nodes_expanded += 1
         
         if env.is_goal(current_state):
-            return path, total_nodes_expanded
+            return path
         if len(path) >= depth_limit:
-            return None, total_nodes_expanded
+            return None
         
         for i in range(len(current_state.robot_positions)):
             for direction in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
@@ -90,22 +90,22 @@ def solve_iterative_deepening(env, start_state):
                         explored.add(new_state)
                         result = dls(new_state, path + [(i, direction)], depth_limit, explored)
                         if result is not None:
-                            return result, total_nodes_expanded
+                            return result
                         explored.discard(new_state)
 
-        return None, total_nodes_expanded
+        return None
 
-    depth_limit = 0
-    while True:                          
+    for depth_limit in range(max_depth + 1):
         explored = {start_state}
         result = dls(start_state, [], depth_limit, explored)
         if result is not None:
             print(f"IDDFS Solution Found! Moves: {len(result)} | Depth: {depth_limit}")
             return result, total_nodes_expanded
         print(f"No solution at depth {depth_limit}, increasing...")
-        depth_limit += 1
 
-def solve_greedy(env, start_state):
+    return None, total_nodes_expanded
+
+def solve_greedy(env, start_state, max_nodes=50000):
     frontier = PriorityQueue()
     counter = count()
 
@@ -117,6 +117,10 @@ def solve_greedy(env, start_state):
     while not frontier.empty():
         _, _, current_state, path = frontier.get()
         nodes_expanded += 1
+
+        if nodes_expanded >= max_nodes:
+            print(f"Greedy aborted: Exceeded {max_nodes} nodes (probably stuck).")
+            break
 
         if current_state in explored:
             continue
@@ -133,7 +137,6 @@ def solve_greedy(env, start_state):
                 if new_pos != current_state.robot_positions[i]:
                     new_positions = list(current_state.robot_positions)
                     new_positions[i] = new_pos
-
                     new_state = GameState(tuple(new_positions))
 
                     if new_state not in explored:
@@ -143,3 +146,5 @@ def solve_greedy(env, start_state):
                             new_state,
                             path + [(i, direction)]
                         ))
+
+    return None, nodes_expanded

@@ -156,7 +156,7 @@ class RicochetRobots:
         return True
     
     def precompute_heuristic(self):
-        directions = [(-1,0),(1,0),(0,-1),(0,1)]
+        directions = [(-1, 0), (1, 0), (0, -1), (0, 1)]
         dist = {}
         queue = deque()
 
@@ -165,26 +165,33 @@ class RicochetRobots:
         queue.append(goal)
 
         while queue:
-            pos = queue.popleft()
+            y, x = queue.popleft()
 
-            for d in directions:
-                prev = self.reverse_slide(pos, d)
+            for dy, dx in directions:
+                forward_y = y + dy
+                forward_x = x + dx
+                
+                is_blocked = (not (0 <= forward_y < self.size and 0 <= forward_x < self.size) or (((y, x), (forward_y, forward_x)) in self.walls))
 
-                if prev not in dist:
-                    dist[prev] = dist[pos] + 1
-                    queue.append(prev)
+                if is_blocked:
+                    back_y, back_x = y, x
+                    
+                    while True:
+                        next_back_y = back_y - dy
+                        next_back_x = back_x - dx
+                        
+                        if not (0 <= next_back_y < self.size and 0 <= next_back_x < self.size):
+                            break
+                        if (((back_y, back_x), (next_back_y, next_back_x)) in self.walls):
+                            break
+                            
+                        back_y, back_x = next_back_y, next_back_x
+                        
+                        if (back_y, back_x) not in dist:
+                            dist[(back_y, back_x)] = dist[(y, x)] + 1
+                            queue.append((back_y, back_x))
 
         return dist
-
-    def reverse_slide(self, pos, direction):
-        y, x = pos
-        dy, dx = direction
-
-        while self.is_free((y - dy, x - dx)):
-            y -= dy
-            x -= dx
-
-        return (y, x)
     
     def is_free(self, pos):
         y, x = pos
@@ -195,11 +202,35 @@ class RicochetRobots:
         return True
 
     def heuristic(self, state):
-        if self.target_robot is None:
-            return min(
-                self.precomputed.get(robot, 9999)
-                for robot in state.robot_positions
-            )
+        target = self.targets[0]
+        target_color = target['color']
+        target_pos = target['pos']
 
-        robot = state.robot_positions[self.target_robot]
-        return self.precomputed.get(robot, 9999)
+        if target_color == 'any':
+            base_distance = min(self.precomputed.get(robot_pos, 9999) for robot_pos in state.robot_positions)
+        else:
+            robot_idx = self.colors.index(target_color)
+            robot_pos = state.robot_positions[robot_idx]
+            base_distance = self.precomputed.get(robot_pos, 9999)
+
+        if base_distance == 0 or base_distance >= 9999:
+            return base_distance
+
+        y, x = target_pos
+        
+        has_horizontal_wall = (
+            ((y, x), (y, x+1)) in self.walls or
+            ((y, x), (y, x-1)) in self.walls or
+            x == 0 or x == self.size - 1
+        )
+        
+        has_vertical_wall = (
+            ((y, x), (y+1, x)) in self.walls or
+            ((y, x), (y-1, x)) in self.walls or
+            y == 0 or y == self.size - 1
+        )
+
+        if not has_horizontal_wall and not has_vertical_wall:
+            base_distance += 1
+
+        return base_distance

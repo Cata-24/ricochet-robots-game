@@ -308,8 +308,6 @@ class GameVisualizer:
     def _run_solver_thread(self):
         current_algo = self.algorithms[self.selected_algo_idx]
         print(f"Running {current_algo} in background")
-
-        solution_path = []
         
         if current_algo == "BFS":
             solution_path, _ = solve_bfs(self.game, self.current_state)
@@ -326,9 +324,11 @@ class GameVisualizer:
         else:
             print(f"{current_algo} is not implemented yet!")
             
-        if solution_path != []:
+        if solution_path:
             print(f"Path found! Animating {len(solution_path)} moves.")
             self.solution_queue = solution_path
+        else:
+            print("The algorithm wasn't able to solve the level")
             
         self.is_solving = False 
 
