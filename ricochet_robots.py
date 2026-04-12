@@ -23,7 +23,7 @@ class RicochetRobots:
             self.start_state = self.setup_random_board()
             
         self.target_robot = self._find_target_robot()
-        self.precomputed = self.precompute_heuristic()
+        self.precompute_heuristic()
 
     def _find_target_robot(self):
         if not self.targets:
@@ -154,13 +154,19 @@ class RicochetRobots:
                 idx = self.colors.index(target['color'])
                 if state.robot_positions[idx] != t_pos: return False
         return True
-    
+
     def precompute_heuristic(self):
+        self.all_distance_maps = {}
+        for target in self.targets:
+            t_pos = target['pos']
+            if t_pos not in self.all_distance_maps:
+                self.all_distance_maps[t_pos] = self.generate_single_dist_map(t_pos)
+
+    def generate_single_dist_map(self, goal):
         directions = [(-1, 0), (1, 0), (0, -1), (0, 1)]
         dist = {}
         queue = deque()
 
-        goal = self.targets[0]['pos']
         dist[goal] = 0
         queue.append(goal)
 
@@ -171,7 +177,10 @@ class RicochetRobots:
                 forward_y = y + dy
                 forward_x = x + dx
                 
-                is_blocked = (not (0 <= forward_y < self.size and 0 <= forward_x < self.size) or (((y, x), (forward_y, forward_x)) in self.walls))
+                is_blocked = (
+                    not (0 <= forward_y < self.size and 0 <= forward_x < self.size) 
+                    or (((y, x), (forward_y, forward_x)) in self.walls)
+                )
 
                 if is_blocked:
                     back_y, back_x = y, x
@@ -192,31 +201,9 @@ class RicochetRobots:
                             queue.append((back_y, back_x))
 
         return dist
-    
-    def is_free(self, pos):
+
+    def has_stopping_walls(self, pos):
         y, x = pos
-
-        if not (0 <= y < self.size and 0 <= x < self.size):
-            return False
-
-        return True
-
-    def heuristic(self, state):
-        target = self.targets[0]
-        target_color = target['color']
-        target_pos = target['pos']
-
-        if target_color == 'any':
-            base_distance = min(self.precomputed.get(robot_pos, 9999) for robot_pos in state.robot_positions)
-        else:
-            robot_idx = self.colors.index(target_color)
-            robot_pos = state.robot_positions[robot_idx]
-            base_distance = self.precomputed.get(robot_pos, 9999)
-
-        if base_distance == 0 or base_distance >= 9999:
-            return base_distance
-
-        y, x = target_pos
         
         has_horizontal_wall = (
             ((y, x), (y, x+1)) in self.walls or
@@ -229,8 +216,28 @@ class RicochetRobots:
             ((y, x), (y-1, x)) in self.walls or
             y == 0 or y == self.size - 1
         )
+        
+        return has_horizontal_wall and has_vertical_wall
 
-        if not has_horizontal_wall and not has_vertical_wall:
-            base_distance += 1
-
-        return base_distance
+    def heuristic(self, state):
+        total_h = 0
+        
+        for target in self.targets:
+            t_pos = target['pos']
+            t_color = target['color']
+            dist_map = self.all_distance_maps[t_pos]
+            
+            if t_color == 'any':
+                cost = min(dist_map.get(p, 9999) for p in state.robot_positions)
+            else:
+                idx = self.colors.index(t_color)
+                r_pos = state.robot_positions[idx]
+                cost = dist_map.get(r_pos, 9999)
+                
+            if 0 < cost < 9999:
+                if not self.has_stopping_walls(t_pos):
+                    cost += 1
+                    
+            total_h += cost
+            
+        return total_h
