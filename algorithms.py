@@ -1,8 +1,25 @@
+"""
+    This file contains the implementations of various algorithms that can possibly be used
+    to solve the Ricochet Robots game, including:
+    - Breadth-First Search (BFS)
+    - Depth-First Search (DFS)
+    - Iterative Deepening Depth-First Search (IDDFS)
+    - Greedy Best-First Search
+    - Uniform Cost Search (UCS)
+    - A* Search
+    - Weighted A* Search
+"""
+
 from collections import deque
 from game_state import GameState
 from queue import PriorityQueue
 from itertools import count
 
+"""
+    Breadth-First Search (BFS) implementation for solving the Ricochet Robots game.
+    This algorithm explores the search space level by level, ensuring that the shortest path is found.
+    Uses a queue to manage the state processing order and a set for the already visited states.
+"""
 def solve_bfs(env, start_state, max_nodes=5000000, max_depth=50):
     frontier = deque([(start_state, [])])
     
@@ -43,7 +60,12 @@ def solve_bfs(env, start_state, max_nodes=5000000, max_depth=50):
     print(f"No solution exists. Nodes checked: {nodes_expanded}")
     return None, nodes_expanded
 
-
+"""
+    Depth-First Search (DFS) implementation for solving the Ricochet Robots game.
+    This algorithm explores the search space by going as deep as possible before backtracking.
+    Uses a stack to manage the state processing order and a set for the already visited states.
+    DFS can returns long move sets since it goes deep until a goal state is found.
+"""
 def solve_dfs(env, start_state, max_nodes=5000000, max_depth=50):
     frontier = [(start_state, [])]
     
@@ -83,6 +105,11 @@ def solve_dfs(env, start_state, max_nodes=5000000, max_depth=50):
     print(f"No solution found within limits. Nodes: {nodes_expanded}")
     return None, nodes_expanded
 
+"""
+    Iterative Deepening Depth-First Search (IDDFS) implementation for solving the Ricochet Robots game.
+    This algorithm combines the space efficiency of DFS with the optimality of BFS.
+    This is to use the computational logic of the DFS but with iterative depth limits acting like a BFS.
+"""
 def solve_iterative_deepening(env, start_state, max_depth=50, max_nodes=5000000):
     total_nodes_expanded = 0
     
@@ -135,6 +162,11 @@ def solve_iterative_deepening(env, start_state, max_depth=50, max_nodes=5000000)
 
     return None, total_nodes_expanded
 
+"""
+    Greedy Best-First Search implementation for solving the Ricochet Robots game.
+    This algorithm goes through the seearch domain choosing the best option according to 
+    a heuristic function that estimates the cost to reach the goal from a given state.
+"""
 def solve_greedy(env, start_state, max_nodes=5000000):
     frontier = PriorityQueue()
     counter = count()
@@ -179,6 +211,10 @@ def solve_greedy(env, start_state, max_nodes=5000000):
 
     return None, nodes_expanded
 
+"""
+    Uniform Cost Search (UCS) implementation for solving the Ricochet Robots game.
+    This algorithm explores the search space by always expanding the node with the lowest path cost.
+"""
 def solve_uniform_cost(env, start_state, max_nodes=5000000):
     frontier = PriorityQueue()
     counter = count()
@@ -225,6 +261,12 @@ def solve_uniform_cost(env, start_state, max_nodes=5000000):
 
     return None, nodes_expanded
 
+"""
+    A* Search implementation for solving the Ricochet Robots game.
+    This algorithm combines the path cost from the start node to the current node (g(n))
+    with a heuristic estimate of the cost from the current node to the goal (h(n)).
+    The node with the lowest f(n) = g(n) + h(n) is expanded first.
+"""
 def solve_astar(env, start_state, max_nodes=5000000):
     frontier = PriorityQueue()
     counter = count()
@@ -277,7 +319,11 @@ def solve_astar(env, start_state, max_nodes=5000000):
 
     return None, nodes_expanded
 
-
+"""
+    Weighted A* Search implementation for solving the Ricochet Robots game.
+    This uses the same logic as the normal A* implementation but used a weighted heuristic.
+    The weight allows us to control the influence of the heuristic on the search process.
+"""
 def solve_weighted_astar(env, start_state, weight=1.5, max_nodes=5000000):
     frontier = PriorityQueue()
     counter = count()
