@@ -1,0 +1,64 @@
+import time
+import tracemalloc
+import csv
+from ricochet_robots import RicochetRobots
+import algorithms
+
+NUM_LEVELS = 10
+BOARD_SIZE = 16
+ALGORITHMS = ['BFS', 'DFS', "Iterative Deepening", 'Greedy']#, "Uniform Cost", 'A*', "Weighted A*"]
+OUTPUT_FILE = 'search_benchmarks.csv'
+
+def run_benchmarks():
+    results = []
+    
+    print(f"Generating {NUM_LEVELS} levels for benchmarking")
+    levels = [RicochetRobots(board_size=BOARD_SIZE) for _ in range(NUM_LEVELS)]
+    
+    for level_idx, env in enumerate(levels):
+        print(f"\n--- Testing Level {level_idx + 1}/{NUM_LEVELS} ---")
+        
+        for algo_name in ALGORITHMS:
+            print(f"Running {algo_name}...")
+            
+            tracemalloc.start()
+            start_time = time.perf_counter()
+
+            if algo_name == 'BFS':
+                path, nodes = algorithms.solve_bfs(env, env.start_state)
+            elif algo_name == 'DFS':
+                path, nodes = algorithms.solve_dfs(env, env.start_state)
+            elif algo_name == 'Iterative Deepening':
+                path, nodes = algorithms.solve_iterative_deepening(env, env.start_state)
+            elif algo_name == 'Greedy':
+                path, nodes = algorithms.solve_greedy(env, env.start_state)
+
+                
+            end_time = time.perf_counter()
+            current_mem, peak_mem = tracemalloc.get_traced_memory()
+            tracemalloc.stop()
+            
+            exec_time_ms = (end_time - start_time) * 1000
+            peak_mem_mb = peak_mem / (1024 * 1024)
+            path_length = len(path) if path else -1
+            
+            results.append({
+                'Level': level_idx + 1,
+                'Algorithm': algo_name,
+                'Found Solution': path is not None,
+                'Path Length': path_length,
+                'Nodes Expanded': nodes,
+                'Time (ms)': round(exec_time_ms, 2),
+                'Peak Memory (MB)': round(peak_mem_mb, 4)
+            })
+            
+    print(f"\nExporting results to {OUTPUT_FILE}...")
+    with open(OUTPUT_FILE, mode='w', newline='') as file:
+        writer = csv.DictWriter(file, fieldnames=results[0].keys())
+        writer.writeheader()
+        writer.writerows(results)
+        
+    print("Benchmarking complete!")
+
+if __name__ == "__main__":
+    run_benchmarks()

@@ -309,35 +309,26 @@ class GameVisualizer:
         current_algo = self.algorithms[self.selected_algo_idx]
         print(f"Running {current_algo} in background")
 
+        solution_path = []
+        
         if current_algo == "BFS":
-            solution_path = solve_bfs(self.game, self.current_state)
+            solution_path, _ = solve_bfs(self.game, self.current_state)
         
-            if solution_path:
-                print(f"Path found! Animating {len(solution_path)} moves.")
-                self.solution_queue = solution_path
         elif current_algo == "DFS":
-            solution_path = solve_dfs(self.game, self.current_state)
+            solution_path, _ = solve_dfs(self.game, self.current_state)
         
-            if solution_path:
-                print(f"Path found! Animating {len(solution_path)} moves.")
-                self.solution_queue = solution_path
-
         elif current_algo == "Iterative Deepening":
-            solution_path = solve_iterative_deepening(self.game, self.current_state)
-        
-            if solution_path:
-                print(f"Path found! Animating {len(solution_path)} moves.")
-                self.solution_queue = solution_path
+            solution_path, _ = solve_iterative_deepening(self.game, self.current_state)
                 
         elif current_algo == "Greedy":
-            solution_path = solve_greedy(self.game, self.current_state)
-        
-            if solution_path:
-                print(f"Path found! Animating {len(solution_path)} moves.")
-                self.solution_queue = solution_path
+            solution_path, _ = solve_greedy(self.game, self.current_state)
         
         else:
             print(f"{current_algo} is not implemented yet!")
+            
+        if solution_path != []:
+            print(f"Path found! Animating {len(solution_path)} moves.")
+            self.solution_queue = solution_path
             
         self.is_solving = False 
 

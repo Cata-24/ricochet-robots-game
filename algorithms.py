@@ -15,7 +15,7 @@ def solve_bfs(env, start_state):
         
         if env.is_goal(current_state):
             print(f"BFS Solution Found! Moves: {len(path)} | Nodes checked: {nodes_expanded}")
-            return path
+            return path, nodes_expanded
             
         for i in range(len(current_state.robot_positions)):
             for direction in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
@@ -32,7 +32,7 @@ def solve_bfs(env, start_state):
                         frontier.append((new_state, path + [(i, direction)]))
                         
     print(f"No solution exists. Nodes checked: {nodes_expanded}")
-    return None
+    return None, nodes_expanded
 
 
 def solve_dfs(env, start_state):
@@ -47,7 +47,7 @@ def solve_dfs(env, start_state):
         
         if env.is_goal(current_state):
             print(f"DFS Solution Found! Moves: {len(path)} | Nodes checked: {nodes_expanded}")
-            return path
+            return path, nodes_expanded
             
         for i in range(len(current_state.robot_positions)):
             for direction in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
@@ -64,14 +64,19 @@ def solve_dfs(env, start_state):
                         frontier.append((new_state, path + [(i, direction)]))
                         
     print(f"No solution exists. Nodes checked: {nodes_expanded}")
-    return None
+    return None, nodes_expanded
 
 def solve_iterative_deepening(env, start_state):
+    total_nodes_expanded = 0
+    
     def dls(current_state, path, depth_limit, explored):
+        nonlocal total_nodes_expanded
+        total_nodes_expanded += 1
+        
         if env.is_goal(current_state):
-            return path
+            return path, total_nodes_expanded
         if len(path) >= depth_limit:
-            return None
+            return None, total_nodes_expanded
         
         for i in range(len(current_state.robot_positions)):
             for direction in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
@@ -85,10 +90,10 @@ def solve_iterative_deepening(env, start_state):
                         explored.add(new_state)
                         result = dls(new_state, path + [(i, direction)], depth_limit, explored)
                         if result is not None:
-                            return result
+                            return result, total_nodes_expanded
                         explored.discard(new_state)
 
-        return None
+        return None, total_nodes_expanded
 
     depth_limit = 0
     while True:                          
@@ -96,7 +101,7 @@ def solve_iterative_deepening(env, start_state):
         result = dls(start_state, [], depth_limit, explored)
         if result is not None:
             print(f"IDDFS Solution Found! Moves: {len(result)} | Depth: {depth_limit}")
-            return result
+            return result, total_nodes_expanded
         print(f"No solution at depth {depth_limit}, increasing...")
         depth_limit += 1
 
@@ -119,7 +124,7 @@ def solve_greedy(env, start_state):
 
         if env.is_goal(current_state):
             print(f"Greedy Solution Found! Moves: {len(path)} | Nodes checked: {nodes_expanded}")
-            return path
+            return path, nodes_expanded
 
         for i in range(len(current_state.robot_positions)):
             for direction in [(-1,0), (1,0), (0,-1), (0,1)]:
