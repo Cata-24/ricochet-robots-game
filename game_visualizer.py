@@ -32,7 +32,16 @@ COLOR_MAP = {
     'red': RED, 'blue': BLUE, 'green': GREEN, 'orange' : ORANGE , 'yellow': YELLOW, 'any': ANY_COLOR
 }
 
+"""
+    Provides the graphical interface for the Ricochet Robots game using Pygame.
+    Contains all info regarding the UI, sizes, interactions with said UI and respective calls to the logic
+"""
 class GameVisualizer:
+
+    """
+        Initializes the game visualizer with the given game logic object. 
+        Uses defined global values above for its parameters.
+    """
     def __init__(self, game_logic):
         self.game = game_logic
                 
@@ -70,6 +79,10 @@ class GameVisualizer:
         self.last_auto_move_time = 0
         self.is_solving = False
     
+    """
+        Retrieves the JSON files containing the levels in the levels/ folder and saves them
+        in the level queue.
+    """
     def trigger_file_dialog(self):
         root = tk.Tk()
         root.withdraw()
@@ -82,7 +95,11 @@ class GameVisualizer:
         if filepaths:
             self.level_queue = list(filepaths)
             self.advance_game()
-            
+    
+    """
+        Starts the game following the current levels present in the level queue.
+        If there is none, a new level is generated given a game size.
+    """
     def advance_game(self):
         if self.level_queue:
             filepath = self.level_queue.pop(0)
@@ -93,7 +110,10 @@ class GameVisualizer:
             self.game = RicochetRobots(board_size=self.game.size)
             
         self.reset_game()
-            
+    
+    """
+        Draws the walls and targets on the board, using the information from the game logic.
+    """
     def draw_board_elements(self):
         for target in self.game.targets:
             t_y, t_x = target['pos']
@@ -113,6 +133,10 @@ class GameVisualizer:
                 wall_x = max(x1, x2) * self.cell_size
                 pygame.draw.line(self.screen, BLACK, (wall_x, UI_HEIGHT + (y1*self.cell_size)), (wall_x, UI_HEIGHT + ((y1+1)*self.cell_size)), 4)
 
+    """
+        Draws the robots on the board, using the information from the game logic.
+        Also highlights the selected robot with a black border.
+    """
     def draw_robots(self):
         for i, (r_y, r_x) in enumerate(self.current_state.robot_positions):
             pixel_x = (r_x * self.cell_size) + (self.cell_size // 2)
@@ -125,6 +149,9 @@ class GameVisualizer:
             if self.selected_robot == i:
                 pygame.draw.circle(self.screen, BLACK, (pixel_x, pixel_y), self.cell_size // 3, 3)
 
+    """
+        Highlights the possible moves for the currently selected robot, using semi-transparent rectangles.
+    """
     def draw_highlights(self):
         if self.selected_robot is None:
             return
@@ -139,7 +166,12 @@ class GameVisualizer:
             dest = self.game.get_destination(self.current_state, self.selected_robot, direction)
             if dest != self.current_state.robot_positions[self.selected_robot]:
                 self.screen.blit(highlight_surface, (dest[1] * self.cell_size, (dest[0] * self.cell_size) + UI_HEIGHT))
-            
+    
+    """
+        Handles all user input, including mouse clicks and keyboard presses.
+        Mouse clicks are used for selecting robots, clicking buttons and triggering actions.
+        Keyboard presses are used for moving the selected robot and resetting the game.
+    """
     def handle_input(self, event):
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_ESCAPE:
@@ -206,13 +238,20 @@ class GameVisualizer:
                         self.current_state = GameState(tuple(new_positions))
                         self.hint_queue = []
 
+    """
+        Draws the grid lines on the board, creating the visual separation between cells.
+    """
     def draw_grid(self):
         self.screen.fill(WHITE)
         for row in range(self.game.size):
             for col in range(self.game.size):
                 rect = pygame.Rect(col * self.cell_size, (row * self.cell_size) + UI_HEIGHT, self.cell_size, self.cell_size)
                 pygame.draw.rect(self.screen, GRAY, rect, 1)
-                
+
+    """
+        Draws the UI components at the top of the screen.
+        This includes the counter, buttons, and the algorithm selection dropdown.
+    """        
     def draw_ui(self):
         pygame.draw.rect(self.screen, (220, 220, 220), (0, 0, self.width, UI_HEIGHT))
         
@@ -252,7 +291,10 @@ class GameVisualizer:
             self.screen.blit(text_surf, text_surf.get_rect(center=btn_rect.center))
             
         
-
+    """
+        Draws the "YOU WIN!" screen to represent the completion of the game.
+        This is triggered when the player reaches a goal state.
+    """
     def draw_win_screen(self):
         if self.game.is_goal(self.current_state):
             pygame.font.init()
@@ -264,7 +306,11 @@ class GameVisualizer:
             bg_rect = text_rect.inflate(40, 40)
             pygame.draw.rect(self.screen, BLACK, bg_rect)
             self.screen.blit(text, text_rect)
-            
+    
+    """
+        Draws the "loading" screen semi transparent over the main display.
+        This is triggered when there are background computations on course.
+    """
     def draw_loading_overlay(self):
         if not self.is_solving:
             return
@@ -291,14 +337,22 @@ class GameVisualizer:
         text_surf = font.render(f"Solving with {self.algorithms[self.selected_algo_idx]}...", True, WHITE)
         text_rect = text_surf.get_rect(center=(center_x, center_y + 40))
         self.screen.blit(text_surf, text_rect)
-            
+    
+    """
+        Resets the game to its initial state, clearing all progress and selections.
+        This is triggered when the player clicks the "RESET" button or presses the "R" key.
+    """
     def reset_game(self):
         self.current_state = self.game.start_state
         self.move_count = 0
         self.selected_robot = None
         self.winning = False
         self.hint_queue = []
-        
+    
+    """
+        Takes the selected algorithm and runs the problem for it.
+        A second thread is used to avoid blocking the loading overlay and to keep the UI responsive.
+    """
     def execute_solve(self):
         if self.is_solving or self.solution_queue or self.winning: 
             return
@@ -308,6 +362,11 @@ class GameVisualizer:
         solve_thread = threading.Thread(target=self._run_solver_thread, daemon=True)
         solve_thread.start()
 
+    """
+        Executed by the "solver" thread in separate from the main game display to solve the
+        current level using the selected algorithm.
+        Once a solution is found, it is stored in the solution queue
+    """
     def _run_solver_thread(self):
         current_algo = self.algorithms[self.selected_algo_idx]
         print(f"Running {current_algo} in background")
@@ -342,6 +401,9 @@ class GameVisualizer:
             
         self.is_solving = False 
 
+    """
+        Computes a single hint move for the current state of the game
+    """
     def execute_hint(self):
         if self.is_solving or self.solution_queue:
             return
@@ -355,6 +417,9 @@ class GameVisualizer:
         hint_thread = threading.Thread(target=self._run_hint_thread, daemon=True)
         hint_thread.start()
 
+    """
+        Similar to the solver thread but for only retrieving the first move.
+    """
     def _run_hint_thread(self):
         current_algo = self.algorithms[self.selected_algo_idx]
                 
@@ -383,7 +448,11 @@ class GameVisualizer:
             self.last_auto_move_time = pygame.time.get_ticks()
         
         self.is_solving = False
-                
+
+    """
+        Core loop for the game visualizer and event handling.
+        Runs until the user closes the window effectively quitting the game.
+    """      
     def run(self):
         running = True
         while running:
@@ -433,6 +502,10 @@ class GameVisualizer:
         pygame.quit()
         sys.exit()
 
+
+"""
+    Entry point for the game visualizer. Initializes the game logic and starts the visualizer.
+"""
 if __name__ == "__main__":
     size = BOARD_SIZE
     logic = RicochetRobots(board_size=size)

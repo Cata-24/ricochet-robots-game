@@ -7,8 +7,20 @@ SCRAMBLE_DEPTH_MIN = 200
 SCRAMBLE_DEPTH_MAX = 5000
 TARGET_ANY_CHANCE = 0.15
 
+"""
+    This class contains the core logic for the Ricochet Robots game, including:
+    - Board generation (random or from config)
+    - Move generation and state transitions
+    - Heuristic precomputation for A* search
+    - Goal state checking
+"""
 class RicochetRobots:
     
+    """
+        Initializes the game board with the given size and configuration.
+        If no configuration is provided, a random board is generated.
+        The board is composed by walls, robot starting positions, and target(s).
+    """
     def __init__(self, board_size=16, config=None):
         self.size = board_size
         self.colors = ['red', 'blue', 'green', 'orange']
@@ -23,7 +35,11 @@ class RicochetRobots:
             self.start_state = self.setup_random_board()
             
         self.precompute_heuristic()
-            
+    
+    """
+        Loads the game state given an already defined configuration.
+        This is pre-given from JSON files in the levels/ folder.
+    """
     def load_from_config(self, config):
         self.size = config.get('size', 16)
         self.targets = []
@@ -40,6 +56,10 @@ class RicochetRobots:
         positions = tuple((r[0], r[1]) for r in config.get('robot_positions', []))
         return GameState(positions)
     
+    """
+        Initialization step when no pre-configuration is given.
+        Randomly generates walls, robot starting positions, and targets.
+    """
     def setup_random_board(self):
         self.walls = set()
         
@@ -108,7 +128,12 @@ class RicochetRobots:
             self.targets.append({'color': target_color, 'pos': target_pos})
 
         return start_state
-        
+    
+    """
+        Retrieves the new position of a given robot when moving in a given sirection.
+        The new position will reflect the open space the robot had to move.
+        This is computed by searching for the first obstacle in that direction.
+    """
     def get_destination(self, state, robot_index, direction):
         y, x = state.robot_positions[robot_index]
         dy, dx = direction
@@ -129,6 +154,10 @@ class RicochetRobots:
             x = next_x
         return (y, x)
     
+    """
+        Retieves all possible successor states given a starting state.
+        Computes the possible moves for each of the robots and returns the resulting states.
+    """
     def get_successors(self, state):
         successors = []
         for i in range(len(state.robot_positions)):
@@ -140,6 +169,12 @@ class RicochetRobots:
                     successors.append(GameState(tuple(pos_list)))
         return successors
 
+    """
+        Check function to determine if a given state is a winning state.
+        A state is a winning state if all targets are satisfied, meaning:
+        - For a specific color target, the corresponding robot is on that position.
+        - For an 'any' color target, any robot is on that position.
+    """
     def is_goal(self, state):
         for target in self.targets:
             t_pos = target['pos']
@@ -150,6 +185,9 @@ class RicochetRobots:
                 if state.robot_positions[idx] != t_pos: return False
         return True
 
+    """
+        Precompute the heuristic distance maps for each target.
+    """
     def precompute_heuristic(self):
         self.all_distance_maps = {}
         for target in self.targets:
