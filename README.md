@@ -171,3 +171,13 @@ Custom levels can be defined in JSON and placed in the `levels/` directory:
 - `robot_positions`: Starting coordinates `[row, col]` for the four robots (red, blue, green, orange).
 - `targets`: List of target objects containing `color` (`"red"`, `"blue"`, `"green"`, `"orange"`, or `"any"`) and `pos` `[row, col]`.
 - `walls`: List of bidirectional wall segments defined between two adjacent cell coordinates.
+
+## Authors & Academic Context
+
+This project was developed in an academic environment at the Faculty of Engineering of the University of Porto (FEUP) for the Artificial Intelligence (*Inteligência Artificial* - IA) course.
+
+**Authors:**
+- Vasco Gonçalves
+- Catarina Bastos
+- Martim Neves
+
